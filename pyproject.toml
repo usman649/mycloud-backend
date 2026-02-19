@@ -1,0 +1,24 @@
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+extend-exclude = [
+  "**/migrations/**",
+  "**/__pycache__/**",
+  "**/apps.py",
+  "**/asgi.py",
+  "**/wsgi.py",
+  "**/manage.py",
+  "**/settings.py",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ", "SIM", "C4", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+"apps/admin_panel/admin.py" = ["E501"]
+"apps/**/models/*.py" = ["DJ001", "E501"]
+"**/__init__.py" = ["F401", "F403"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
