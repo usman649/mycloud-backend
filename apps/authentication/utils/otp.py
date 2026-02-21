@@ -35,8 +35,53 @@ def validate_number(value):
     return value
 
 
+def resend_otp(user_id):
+    request_count_key = f"otp_resend_count:{user_id}"
+    request_count = redis_client.get(request_count_key)
+
+    if request_count and int(request_count) >= 3:
+        ttl = redis_client.ttl(request_count_key)
+        raise TryAgainException(
+            message="You have reached the maximum number of OTP requests. "
+            "Please try again later.",
+            errors={"retry_after_hours": (ttl // 60) // 60},
+        )
+
+    old_otp_key = redis_client.get(f"otp_key:{user_id}")
+    if old_otp_key:
+        old_otp_ttl = redis_client.ttl(f"otp:{old_otp_key}")
+        time_passed = settings.OTP_EXPIRY - old_otp_ttl
+
+        if time_passed < 60:
+            raise TryAgainException(
+                message="Your previous OTP is still valid."
+                "Please wait before requesting a new one.",
+                errors={
+                    "retry_after_seconds": 60 - time_passed
+                },  # how many seconds left to wait
+            )
+
+        redis_client.delete(f"otp:{old_otp_key}")
+        redis_client.delete(f"otp_key:{user_id}")
+
+    otp_code = random.randint(100000, 999999)
+    otp_key = str(uuid.uuid4())
+
+    data = json.dumps({"user_id": user_id, "otp_code": otp_code})
+    expires_at = settings.OTP_EXPIRY
+
+    redis_client.setex(f"otp:{otp_key}", expires_at, data)
+    redis_client.setex(f"otp_key:{user_id}", expires_at, otp_key)
+
+    redis_client.incr(request_count_key)
+    if int(redis_client.get(request_count_key)) == 1:
+        redis_client.expire(request_count_key, 43200)
+
+    return otp_code, otp_key, expires_at
+
+
 def generate_and_store_otp(user_id):
-    request_count_key = f"otp_request_count:{user_id}"
+    request_count_key = f"otp_send_count:{user_id}"
     request_count = redis_client.get(request_count_key)
 
     if request_count and int(request_count) >= 3:
@@ -96,13 +141,3 @@ def verify_and_delete_otp(otp_key, entered_otp):
     redis_client.delete(f"otp_key:{user_id}")
 
     return user_id
-
-
-def is_rate_limited(user_id):
-    key = f"otp_attempts:{user_id}"
-    attempts = redis_client.incr(key)
-
-    if attempts == 1:
-        redis_client.expire(key, 3600)  # 1 hour window
-
-    return attempts > settings.OTP_MAX_ATTEMPTS
