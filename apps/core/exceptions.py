@@ -168,6 +168,9 @@ class InvalidAuthCredentialsException(BaseAPIException):
     default_message = _("Invalid authentication credentials")
     default_message_key = "invalid_credentials"
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
 
 class PermissionDeniedException(BaseAPIException):
     status_code = status.HTTP_403_FORBIDDEN
@@ -176,3 +179,21 @@ class PermissionDeniedException(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+class UserAlreadyExistsException(BaseAPIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_message = _("The user already exists")
+    default_message_key = "user_already_exists"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+class UserDoesNotExistsException(BaseAPIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = _("The user does not exists")
+    default_message_key = "user_does_not_exists"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+

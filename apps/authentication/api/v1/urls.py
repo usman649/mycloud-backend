@@ -1,0 +1,8 @@
+from django.urls import path
+from apps.authentication.api.v1 import views
+
+urlpatterns = [
+    path("users/register/", views.UserRegisterView.as_view(), name="users-register"),
+    path("users/otp/verify/",views.OTPVerifyView.as_view(), name="users-otp-verify"),
+    path("users/login/",views.UserLoginView.as_view(), name="users-login"),
+]
