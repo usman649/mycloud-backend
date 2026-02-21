@@ -7,4 +7,9 @@ urlpatterns = [
     path("users/otp/verify/", views.OTPVerifyView.as_view(), name="users-otp-verify"),
     path("users/login/", views.UserLoginView.as_view(), name="users-login"),
     path("users/otp/resend/", views.OTPResendView.as_view(), name="users-otp-resend"),
+    path(
+        "users/token-refresh/",
+        views.RefreshTokenView.as_view(),
+        name="users-token-refresh",
+    ),
 ]

@@ -1,16 +1,27 @@
+import uuid
+
 from django.contrib.auth.hashers import check_password, identify_hasher, make_password
+from django.contrib.auth.models import AbstractBaseUser, PermissionsMixin
 from django.db import models
 
-from apps.abstraction.base_model import CreatedUpdatedAbstractModel
 from apps.authentication.api.v1.business_logic.user_manager import UserManager
 from apps.authentication.utils.otp import validate_number
 
 
-class User(CreatedUpdatedAbstractModel):
+class User(AbstractBaseUser, PermissionsMixin):
     full_name = models.CharField(max_length=255)
+    username = models.CharField(
+        max_length=100, unique=True, default=uuid.uuid4, editable=False
+    )
     phone_number = models.CharField(max_length=14, validators=[validate_number])
     password = models.CharField()
     verified = models.BooleanField(default=False)
+    is_staff = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True)
+
+    USERNAME_FIELD = "username"
+    REQUIRED_FIELDS = []
 
     objects = UserManager()
 
@@ -30,3 +41,6 @@ class User(CreatedUpdatedAbstractModel):
             except Exception:
                 self.set_password(self.password)
         super().save(*args, **kwargs)
+
+    class Meta:
+        ordering = ["-created_at"]

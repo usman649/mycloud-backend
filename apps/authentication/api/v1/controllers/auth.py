@@ -1,11 +1,13 @@
 from drf_yasg.openapi import Response
 from rest_framework import status
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.authentication.api.v1.business_logic.user_manager import UserManager
 from apps.authentication.api.v1.serializers.user import (
     OTPResendSerializer,
     OTPSerializer,
+    RefreshTokenSerializer,
     RegisterSerializer,
     UserLoginSerializer,
     UserSerializer,
@@ -18,7 +20,11 @@ from apps.authentication.utils.otp import (
     verify_and_delete_otp,
 )
 from apps.core.controllers import BaseController
-from apps.core.exceptions import ObjectNotFoundException, UserAlreadyExistsException
+from apps.core.exceptions import (
+    InvalidAuthCredentialsException,
+    ObjectNotFoundException,
+    UserAlreadyExistsException,
+)
 
 
 class UserRegisterController(BaseController):
@@ -154,3 +160,38 @@ class UserLoginController(BaseController):
             status_code=status.HTTP_200_OK,
             context={"request": self.request},
         )
+
+
+class RefreshTokenController(BaseController):
+    serializer_class = RefreshTokenSerializer
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(
+            data=self.request.data, context={"request": self.request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        refresh_token = serializer.validated_data.get("refresh_token")
+
+        try:
+            refresh = RefreshToken(refresh_token)
+            refresh.blacklist()
+
+            user_id = refresh.payload.get("user_id")
+            user = User.objects.get(id=user_id)
+
+            new_refresh = RefreshToken.for_user(user)
+            new_access_token = str(new_refresh.access_token)
+            new_refresh_token = str(new_refresh)
+
+            return self.get_response_object(
+                obj={
+                    "result": {
+                        "access_token": new_access_token,
+                        "refresh_token": new_refresh_token,
+                    },
+                },
+            )
+
+        except TokenError:
+            InvalidAuthCredentialsException(message="Invalid refresh token.")
