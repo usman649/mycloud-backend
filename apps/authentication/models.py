@@ -1,9 +1,10 @@
-from django.contrib.auth.hashers import identify_hasher, make_password, check_password
+from django.contrib.auth.hashers import check_password, identify_hasher, make_password
 from django.db import models
 
 from apps.abstraction.base_model import CreatedUpdatedAbstractModel
-from apps.authentication.utils.otp import validate_number
 from apps.authentication.api.v1.business_logic.user_manager import UserManager
+from apps.authentication.utils.otp import validate_number
+
 
 class User(CreatedUpdatedAbstractModel):
     full_name = models.CharField(max_length=255)
@@ -15,7 +16,7 @@ class User(CreatedUpdatedAbstractModel):
 
     def __str__(self):
         return self.full_name
-    
+
     def set_password(self, raw_password: str) -> None:
         self.password = make_password(raw_password)
 
@@ -29,6 +30,3 @@ class User(CreatedUpdatedAbstractModel):
             except Exception:
                 self.set_password(self.password)
         super().save(*args, **kwargs)
-    
-
-

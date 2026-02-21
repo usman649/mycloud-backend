@@ -180,6 +180,7 @@ class PermissionDeniedException(BaseAPIException):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
+
 class UserAlreadyExistsException(BaseAPIException):
     status_code = status.HTTP_409_CONFLICT
     default_message = _("The user already exists")
@@ -188,6 +189,7 @@ class UserAlreadyExistsException(BaseAPIException):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
+
 class UserDoesNotExistsException(BaseAPIException):
     status_code = status.HTTP_404_NOT_FOUND
     default_message = _("The user does not exists")
@@ -195,5 +197,3 @@ class UserDoesNotExistsException(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-

@@ -1,12 +1,14 @@
-from apps.authentication.models import User
-from rest_framework import serializers
 from django.contrib.auth.hashers import make_password
+from rest_framework import serializers
+
 from apps.authentication.models import User
 from apps.core.exceptions import ValidationError
+
 
 class TokenSerializer(serializers.Serializer):
     access_token = serializers.CharField()
     refresh_token = serializers.CharField()
+
 
 class UserLoginSerializer(serializers.Serializer):
     phone_number = serializers.CharField()
@@ -24,9 +26,11 @@ class UserLoginSerializer(serializers.Serializer):
         attrs["user"] = user
         return attrs
 
+
 class OTPSerializer(serializers.Serializer):
     otp_key = serializers.CharField()
     otp_code = serializers.IntegerField()
+
 
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
@@ -37,18 +41,12 @@ class UserSerializer(serializers.ModelSerializer):
             "phone_number",
         )
 
+
 class RegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = (
-            "id",
-            "full_name", 
-            "phone_number", 
-            "password"
-        )
-        extra_kwargs = {
-            "password": {"write_only": True}
-        }
+        fields = ("id", "full_name", "phone_number", "password")
+        extra_kwargs = {"password": {"write_only": True}}
 
     def create(self, validated_data):
         validated_data["password"] = make_password(validated_data["password"])
