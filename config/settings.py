@@ -35,6 +35,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'drf_yasg',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
 
     'apps.authentication',
     'apps.core',
@@ -118,6 +119,8 @@ ACCESS_TOKEN_LIFETIME = timedelta(days=int(os.getenv("ACCESS_TOKEN_LIFETIME_DAYS
 REFRESH_TOKEN_LIFETIME = timedelta(
     days=int(os.getenv("REFRESH_TOKEN_LIFETIME_DAYS", 2))
 )
+
+AUTH_USER_MODEL = 'authentication.User'
 
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": ACCESS_TOKEN_LIFETIME,

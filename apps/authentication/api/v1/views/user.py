@@ -4,6 +4,7 @@ from rest_framework.views import APIView
 from apps.authentication.api.v1.controllers.auth import (
     OTPResendController,
     OTPVerifyController,
+    RefreshTokenController,
     UserLoginController,
     UserRegisterController,
 )
@@ -59,3 +60,17 @@ class OTPResendView(APIView):
     )
     def post(self, request, *args, **kwargs):
         return OTPResendController(request=request).execute()
+
+
+class RefreshTokenView(APIView):
+    permission_classes = [AllowAny]
+
+    @auto_schema(
+        controller_map={200: RefreshTokenController},
+        tags=["User"],
+        operation_description="Refresh access and refresh tokens using"
+        "a valid refresh token."
+        "The old refresh token will be blacklisted and cannot be used again.",
+    )
+    def post(self, request, *args, **kwargs):
+        return RefreshTokenController(request=request).execute()
