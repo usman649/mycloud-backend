@@ -1,0 +1,121 @@
+from drf_yasg.openapi import Response
+from rest_framework import status
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from apps.authentication.api.v1.business_logic.user_manager import UserManager
+from apps.authentication.api.v1.serializers.user import (
+    OTPSerializer,
+    RegisterSerializer,
+    UserLoginSerializer,
+    UserSerializer,
+)
+from apps.authentication.models import User
+from apps.authentication.utils.otp import (
+    generate_and_store_otp,
+    send_notification,
+    verify_and_delete_otp,
+)
+from apps.core.controllers import BaseController
+from apps.core.exceptions import UserAlreadyExistsException
+
+
+class UserRegisterController(BaseController):
+    serializer_class = RegisterSerializer
+
+    def _send_otp(self, user):
+        otp_code, otp_key, expires_at = generate_and_store_otp(user.id)
+        message = (
+            f"Project: Dommaster"
+            f"\nuser: {user.id}"
+            f"\nphone_number: {user.phone_number}"
+            f"\ncode: {otp_code}"
+            f"\notp_key: {otp_key}"
+            f"\nexpires: {expires_at}"
+        )
+        send_notification(message)
+        return otp_key
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(
+            data=self.request.data, context={"request": self.request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        phone_number = serializer.validated_data.get("phone_number")
+
+        if User.objects.filter(phone_number=phone_number, verified=True).exists():
+            raise UserAlreadyExistsException()
+
+        user_none = User.objects.filter(
+            phone_number=phone_number, verified=False
+        ).first()
+
+        if user_none is None:
+            user = serializer.save()
+            otp_key = self._send_otp(user)
+        else:
+            serializer_user = UserSerializer(
+                user_none,
+                data=serializer.validated_data,
+                partial=True,
+                context={"request": self.request},
+            )
+            serializer_user.is_valid(raise_exception=True)
+            serializer_user.save()
+            otp_key = self._send_otp(user_none)
+
+        return self.get_response_object(
+            obj={"result": {"otp_key": otp_key}, "ok": True},
+            context={"request": self.request},
+            status_code=status.HTTP_201_CREATED,
+        )
+
+
+class OTPVerifyController(BaseController):
+    serializer_class = OTPSerializer
+
+    def _execute(self, *args, **kwargs):
+        data = self.request.data
+        serializer = self.serializer_class(data=data, context={"request": self.request})
+        serializer.is_valid(raise_exception=True)
+
+        user_id = verify_and_delete_otp(
+            otp_key=serializer.validated_data.get("otp_key"),
+            entered_otp=serializer.validated_data.get("otp_code"),
+        )
+
+        user = User.objects.filter(id=user_id).first()
+        user.verified = True
+        user.save(update_fields=["verified"])
+
+        refresh = RefreshToken.for_user(user)
+        access_token = str(refresh.access_token)
+        refresh_token = str(refresh)
+
+        return self.get_response_object(
+            obj={
+                "result": {"access_token": access_token, "refresh_token": refresh_token}
+            },
+            context={"request": self.request},
+        )
+
+
+class UserLoginController(BaseController):
+    serializer_class = UserLoginSerializer
+
+    def _execute(self, *args, **kwargs) -> Response:
+        serializer = self.serializer_class(
+            data=self.request.data, context={"request": self.request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        user = serializer.validated_data["user"]
+        token = UserManager.get_tokens_for_user(user)
+
+        return self.get_response_object(
+            obj={
+                "result": token,
+            },
+            status_code=status.HTTP_200_OK,
+            context={"request": self.request},
+        )

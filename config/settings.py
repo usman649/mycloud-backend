@@ -189,6 +189,17 @@ SWAGGER_SETTINGS = {
 
 SHOW_SWAGGER = bool(os.getenv("SHOW_SWAGGER", 0))
 
+REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')
+REDIS_PORT = int(os.getenv('REDIS_PORT', 6379))
+REDIS_DB = int(os.getenv('REDIS_DB', 1))
+OTP_EXPIRY = int(os.getenv('OTP_EXPIRY', 300))
+OTP_MAX_ATTEMPTS = int(os.getenv('OTP_MAX_ATTEMPTS', 5))
+
+
+TELEGRAM_BOT_TOKEN = "6380957235:AAHOgqvvnffZL4deU_pY79mieYdBJYr0J-w"
+TELEGRAM_CHANNEL_ID = "-1002522360493"
+TELEGRAM_API_URL = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage?chat_id={TELEGRAM_CHANNEL_ID}&text="
+
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
