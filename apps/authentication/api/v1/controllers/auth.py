@@ -194,4 +194,6 @@ class RefreshTokenController(BaseController):
             )
 
         except TokenError:
-            InvalidAuthCredentialsException(message="Invalid refresh token.")
+            raise InvalidAuthCredentialsException(
+                message="Invalid refresh token."
+            ) from None
