@@ -5,6 +5,10 @@ from apps.authentication.models import User
 from apps.core.exceptions import ValidationError
 
 
+class OTPResendSerializer(serializers.Serializer):
+    phone_number = serializers.CharField()
+
+
 class TokenSerializer(serializers.Serializer):
     access_token = serializers.CharField()
     refresh_token = serializers.CharField()

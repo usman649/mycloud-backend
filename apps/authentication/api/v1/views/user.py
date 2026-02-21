@@ -2,6 +2,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
 from apps.authentication.api.v1.controllers.auth import (
+    OTPResendController,
     OTPVerifyController,
     UserLoginController,
     UserRegisterController,
@@ -46,3 +47,15 @@ class UserLoginView(APIView):
     )
     def post(self, request, *args, **kwargs):
         return UserLoginController(request=request).execute()
+
+
+class OTPResendView(APIView):
+    permission_classes = [AllowAny]
+
+    @auto_schema(
+        controller_map={200: OTPResendController},
+        tags=["User"],
+        operation_description="Resend OTP to the user's phone number.",
+    )
+    def post(self, request, *args, **kwargs):
+        return OTPResendController(request=request).execute()

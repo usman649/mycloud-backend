@@ -4,6 +4,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.authentication.api.v1.business_logic.user_manager import UserManager
 from apps.authentication.api.v1.serializers.user import (
+    OTPResendSerializer,
     OTPSerializer,
     RegisterSerializer,
     UserLoginSerializer,
@@ -12,11 +13,12 @@ from apps.authentication.api.v1.serializers.user import (
 from apps.authentication.models import User
 from apps.authentication.utils.otp import (
     generate_and_store_otp,
+    resend_otp,
     send_notification,
     verify_and_delete_otp,
 )
 from apps.core.controllers import BaseController
-from apps.core.exceptions import UserAlreadyExistsException
+from apps.core.exceptions import ObjectNotFoundException, UserAlreadyExistsException
 
 
 class UserRegisterController(BaseController):
@@ -25,7 +27,7 @@ class UserRegisterController(BaseController):
     def _send_otp(self, user):
         otp_code, otp_key, expires_at = generate_and_store_otp(user.id)
         message = (
-            f"Project: Dommaster"
+            f"Project: MyCloud"
             f"\nuser: {user.id}"
             f"\nphone_number: {user.phone_number}"
             f"\ncode: {otp_code}"
@@ -97,6 +99,39 @@ class OTPVerifyController(BaseController):
                 "result": {"access_token": access_token, "refresh_token": refresh_token}
             },
             context={"request": self.request},
+        )
+
+
+class OTPResendController(BaseController):
+    serializer_class = OTPResendSerializer
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(
+            data=self.request.data, context={"request": self.request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        phone_number = serializer.validated_data.get("phone_number")
+        user = User.objects.filter(phone_number=phone_number, verified=False).first()
+        if not user:
+            raise ObjectNotFoundException(
+                message="User with this phone number not found or already verified."
+            )
+
+        otp_code, otp_key, expires_at = resend_otp(user.id)
+
+        message = (
+            f"Project: MyCloud"
+            f"\nuser: {user.id}"
+            f"\nphone_number: {user.phone_number}"
+            f"\ncode: {otp_code}"
+            f"\notp_key: {otp_key}"
+            f"\nexpires: {expires_at}"
+        )
+        send_notification(message)
+
+        return self.get_response_object(
+            obj={"result": {"otp_key": otp_key}}, context={"request": self.request}
         )
 
 
