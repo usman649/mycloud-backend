@@ -200,8 +200,8 @@ OTP_EXPIRY = int(os.getenv('OTP_EXPIRY', 300))
 OTP_MAX_ATTEMPTS = int(os.getenv('OTP_MAX_ATTEMPTS', 5))
 
 
-TELEGRAM_BOT_TOKEN = "6778721432:AAFDnAqvOlJNqY5t9MBUJ6pXcpE0PRm-Jys"
-TELEGRAM_CHANNEL_ID = "-1002126509053"
+TELEGRAM_BOT_TOKEN = os.getenv('BOT_TOKEN', '')
+TELEGRAM_CHANNEL_ID = os.getenv('CHANNEL_ID', '')
 TELEGRAM_API_URL = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage?chat_id={TELEGRAM_CHANNEL_ID}&text="
 
 # Default primary key field type
