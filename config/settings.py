@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'apps.authentication',
     'apps.core',
     'apps.admin_panel',
+    'apps.content',
 ]
 
 MIDDLEWARE = [
