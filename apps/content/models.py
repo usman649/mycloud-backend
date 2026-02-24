@@ -14,3 +14,13 @@ class Folder(CreatedUpdatedAbstractModel):
 
     def __str__(self):
         return self.name
+
+    def get_breadcrumbs(self):
+        breadcrumbs = []
+        current = self
+
+        while current:
+            breadcrumbs.append(current)
+            current = current.parent
+
+        return list(reversed(breadcrumbs))
