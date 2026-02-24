@@ -1,10 +1,10 @@
-import contextlib
 import json
 import random
 import re
 import uuid
 
 import redis
+import requests
 from rest_framework.exceptions import ValidationError
 
 from apps.core.exceptions import (
@@ -24,8 +24,10 @@ redis_client = redis.StrictRedis(
 
 
 def send_notification(message: str) -> None:
-    with contextlib.suppress(Exception):
-        pass
+    try:
+        requests.get(settings.TELEGRAM_API_URL + message)
+    except Exception as e:
+        raise RuntimeError(f"Failed to send notification: {e}") from e
 
 
 def validate_number(value):
