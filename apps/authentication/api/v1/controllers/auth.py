@@ -10,6 +10,7 @@ from apps.authentication.api.v1.serializers.user import (
     RefreshTokenSerializer,
     RegisterSerializer,
     UserLoginSerializer,
+    UserMeSerializer,
     UserSerializer,
 )
 from apps.authentication.models import User
@@ -19,12 +20,23 @@ from apps.authentication.utils.otp import (
     send_notification,
     verify_and_delete_otp,
 )
-from apps.core.controllers import BaseController
+from apps.core.controllers import BaseController, BaseCRUDController
 from apps.core.exceptions import (
     InvalidAuthCredentialsException,
     ObjectNotFoundException,
     UserAlreadyExistsException,
 )
+
+
+class UserMeController(BaseCRUDController):
+    response_serializer_class = UserMeSerializer
+
+    def get(self, *args, **kwargs) -> Response:
+        return self.get_response_object(
+            obj=self.request.user,
+            status_code=status.HTTP_200_OK,
+            context={"request": self.request},
+        )
 
 
 class UserRegisterController(BaseController):
