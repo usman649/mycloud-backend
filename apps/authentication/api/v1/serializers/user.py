@@ -5,6 +5,12 @@ from apps.authentication.models import User
 from apps.core.exceptions import ValidationError
 
 
+class UserMeSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    full_name = serializers.CharField()
+    phone_number = serializers.CharField()
+
+
 class RefreshTokenSerializer(serializers.Serializer):
     refresh_token = serializers.CharField()
 

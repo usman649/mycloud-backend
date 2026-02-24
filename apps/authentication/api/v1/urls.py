@@ -12,4 +12,5 @@ urlpatterns = [
         views.RefreshTokenView.as_view(),
         name="users-token-refresh",
     ),
+    path("users/me/", views.UserMeView.as_view(), name="users-me"),
 ]

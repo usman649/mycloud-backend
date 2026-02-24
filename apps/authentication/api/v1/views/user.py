@@ -1,4 +1,4 @@
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
 
 from apps.authentication.api.v1.controllers.auth import (
@@ -6,9 +6,22 @@ from apps.authentication.api.v1.controllers.auth import (
     OTPVerifyController,
     RefreshTokenController,
     UserLoginController,
+    UserMeController,
     UserRegisterController,
 )
 from apps.core.swagger import auto_schema
+
+
+class UserMeView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: UserMeController},
+        tags=["User"],
+        operation_description="User me information",
+    )
+    def get(self, request, *args, **kwargs):
+        return UserMeController(request=request).execute()
 
 
 class UserRegisterView(APIView):
