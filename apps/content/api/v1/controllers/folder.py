@@ -25,6 +25,7 @@ class FolderBreadcrumbController(BaseCRUDController):
 
 class FolderCreateListController(BaseCRUDController):
     serializer_class = FolderCreateSerializer
+    response_serializer_class = FolderSerializer
 
     def post(self, *args, **kwargs):
         serializer = self.serializer_class(data=self.request.data)
