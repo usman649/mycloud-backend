@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 import logging
+from itertools import chain
 from typing import Any
 
+from django.db.models import QuerySet
 from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.serializers import Serializer
 
+from apps.content.models import File, Folder
 from apps.core.controllers.controllers_serializer import (
     ControllerDefaultResponseSerializer,
 )
@@ -64,6 +68,39 @@ class BaseController:
 
         if additional_data:
             response.data.update(additional_data)
+        return response
+
+    def get_mixed_paginated_response(
+        self,
+        folders: QuerySet | list,
+        files: QuerySet | list,
+        *,
+        folder_serializer_class: type[Serializer],
+        file_serializer_class: type[Serializer],
+        context: dict = None,
+    ) -> Response:
+        items = list(chain(folders, files))
+        paginated = self.paginate_queryset(items)
+
+        results = []
+        for item in paginated:
+            if isinstance(item, Folder):
+                results.append(
+                    {
+                        "type": "folder",
+                        **folder_serializer_class(item, context=context or {}).data,
+                    }
+                )
+            elif isinstance(item, File):
+                results.append(
+                    {
+                        "type": "file",
+                        **file_serializer_class(item, context=context or {}).data,
+                    }
+                )
+
+        response = self._paginator.get_paginated_response(results)
+
         return response
 
 
