@@ -1,3 +1,5 @@
+import uuid
+
 from django.db import models
 
 from apps.abstraction.base_model import CreatedUpdatedAbstractModel
@@ -24,3 +26,29 @@ class Folder(CreatedUpdatedAbstractModel):
             current = current.parent
 
         return list(reversed(breadcrumbs))
+
+
+class File(CreatedUpdatedAbstractModel):
+    class UploadStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    name = models.CharField(max_length=255)
+    owner = models.ForeignKey(
+        "authentication.User", on_delete=models.CASCADE, related_name="owner_files"
+    )
+    folder = models.ForeignKey(
+        "content.Folder", on_delete=models.CASCADE, related_name="folder_files"
+    )
+    tus_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
+    upload_status = models.CharField(
+        max_length=20, choices=UploadStatus.choices, default=UploadStatus.PENDING
+    )
+    size = models.BigIntegerField(null=True, blank=True)
+    mime_type = models.CharField(max_length=255, blank=True, default="")
+    minio_path = models.CharField(max_length=500, blank=True, default="")
+
+    def __str__(self):
+        return self.name

@@ -1,0 +1,42 @@
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.views import APIView
+
+from apps.content.api.v1.controllers.files import (
+    FileDownloadController,
+    TusWebhookController,
+)
+from apps.content.models import File
+from apps.core.core import APIViewObject
+from apps.core.swagger import auto_schema
+
+
+class TusWebhookView(APIView):
+    permission_classes = [AllowAny]
+
+    @auto_schema(
+        controller_map={200: TusWebhookController},
+        tags=["File"],
+        operation_description="Webhook endpoint for tusd to notify about upload events."
+        "This endpoint will be called by tusd when an upload is created, completed,"
+        " or terminated. "
+        "We will handle these events to update our File records accordingly.",
+    )
+    def post(self, request, *args, **kwargs):
+        return TusWebhookController(request=request).execute()
+
+
+class FileDownloadView(APIViewObject):
+    permission_classes = [IsAuthenticated]
+    model = File
+    lookup_field = "pk"
+
+    @auto_schema(
+        controller_map={200: FileDownloadController},
+        tags=["File"],
+        operation_description="Endpoint to download a file. "
+        "The file will be streamed from MinIO to the client. ",
+    )
+    def get(self, request, *args, **kwargs):
+        return FileDownloadController(
+            request=request, file_obj=self.get_object()
+        ).execute()
