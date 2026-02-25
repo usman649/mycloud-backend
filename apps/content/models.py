@@ -40,7 +40,11 @@ class File(CreatedUpdatedAbstractModel):
         "authentication.User", on_delete=models.CASCADE, related_name="owner_files"
     )
     folder = models.ForeignKey(
-        "content.Folder", on_delete=models.CASCADE, related_name="folder_files"
+        "content.Folder",
+        on_delete=models.CASCADE,
+        related_name="folder_files",
+        null=True,
+        blank=True,
     )
     tus_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
     upload_status = models.CharField(

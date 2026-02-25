@@ -16,4 +16,14 @@ urlpatterns = [
         views.FileDownloadView.as_view(),
         name="files-download",
     ),
+    path(
+        "folder/",
+        views.FolderCreateListAPIView.as_view(),
+        name="folder-create-list",
+    ),
+    path(
+        "folder/<int:id>/",
+        views.FolderDetailAPIView.as_view(),
+        name="folder-detail",
+    ),
 ]
