@@ -8,4 +8,12 @@ urlpatterns = [
         views.FolderBreadcrumbAPIView.as_view(),
         name="folder-breadcrumb",
     ),
+    path(
+        "files/tus-webhook/", views.TusWebhookView.as_view(), name="files-tus-webhook"
+    ),
+    path(
+        "files/<uuid:pk>/download/",
+        views.FileDownloadView.as_view(),
+        name="files-download",
+    ),
 ]
