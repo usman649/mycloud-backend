@@ -30,7 +30,7 @@ class FolderCreateListController(BaseCRUDController):
     def post(self, *args, **kwargs):
         serializer = self.serializer_class(data=self.request.data)
         serializer.is_valid(raise_exception=True)
-        folder = serializer.save()
+        folder = serializer.save(owner=self.request.user)
 
         return self.get_response_object(
             folder,

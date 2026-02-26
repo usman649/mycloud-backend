@@ -25,7 +25,7 @@ class FolderDetailSerializer(serializers.ModelSerializer):
 class FolderCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Folder
-        fields = ["id", "name", "owner", "parent"]
+        fields = ["id", "name", "parent"]
 
 
 class FolderSerializer(serializers.ModelSerializer):
@@ -33,7 +33,7 @@ class FolderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Folder
-        fields = ("id", "name", "owner", "parent")
+        fields = ("id", "name", "owner", "parent", "created_at")
 
 
 class FileSerializer(serializers.ModelSerializer):
@@ -47,6 +47,7 @@ class FileSerializer(serializers.ModelSerializer):
             "owner",
             "size",
             "mime_type",
+            "minio_path",
             "upload_status",
             "created_at",
         )
