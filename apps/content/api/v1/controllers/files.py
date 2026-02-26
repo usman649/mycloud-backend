@@ -132,6 +132,9 @@ class FileDownloadController(BaseCRUDController):
         url = minio_client.presigned_get_object(
             bucket_name=settings.MINIO_BUCKET,
             object_name=file.minio_path,
+            response_headers={
+                "response-content-disposition": f'attachment; filename="{file.name}"'
+            },
             expires=timedelta(hours=1),
         )
 
