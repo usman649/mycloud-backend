@@ -26,4 +26,14 @@ urlpatterns = [
         views.FolderDetailAPIView.as_view(),
         name="folder-detail",
     ),
+    path(
+        "favourite-file/",
+        views.FavouriteFileCreateListAPIView.as_view(),
+        name="favourite-file-create-list",
+    ),
+    path(
+        "favourite-file/<int:id>/",
+        views.FavouriteFileDeleteAPIView.as_view(),
+        name="favourite-file-delete",
+    ),
 ]
