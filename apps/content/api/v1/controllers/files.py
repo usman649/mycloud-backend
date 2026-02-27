@@ -5,6 +5,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.authentication.models import User
 from apps.content.api.v1.serializers.files import FileDownloadSerializer
+from apps.content.api.v1.serializers.folder import FileSerializer
 from apps.content.minio_service import minio_client
 from apps.content.models import File
 from apps.core.controllers import BaseController, BaseCRUDController
@@ -148,3 +149,14 @@ class FileDownloadController(BaseCRUDController):
             status_code=200,
             context={"request": self.request},
         )
+
+
+class RecentFilesController(BaseController):
+    response_serializer_class = FileSerializer
+
+    def _execute(self, *args, **kwargs):
+        size = int(self.request.query_params.get("size", 5))
+        files = File.objects.filter(owner=self.request.user).order_by("-created_at")[
+            :size
+        ]
+        return self.get_response(files, many=True, context={"request": self.request})

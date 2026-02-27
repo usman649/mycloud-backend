@@ -36,4 +36,9 @@ urlpatterns = [
         views.FavouriteFileDeleteAPIView.as_view(),
         name="favourite-file-delete",
     ),
+    path(
+        "recent-files/",
+        views.RecentFilesAPIView.as_view(),
+        name="recent-files",
+    ),
 ]
