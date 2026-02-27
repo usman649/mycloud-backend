@@ -36,4 +36,9 @@ urlpatterns = [
         views.FavouriteFileDeleteAPIView.as_view(),
         name="favourite-file-delete",
     ),
+    path(
+        "files/<uuid:pk>/preview/",
+        views.FilePreviewView.as_view(),
+        name="files-preview",
+    ),
 ]
