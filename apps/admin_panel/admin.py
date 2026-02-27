@@ -1,7 +1,7 @@
 from django.contrib import admin
 
 from apps.authentication.models import User
-from apps.content.models import File, Folder
+from apps.content.models import FavouriteFile, File, Folder
 
 
 @admin.register(User)
@@ -20,3 +20,10 @@ class FolderAdmin(admin.ModelAdmin):
 class FileAdmin(admin.ModelAdmin):
     list_display = ["id", "name", "owner", "folder", "upload_status", "created_at"]
     search_fields = ["name", "owner"]
+
+
+@admin.register(FavouriteFile)
+class FavouriteFileAdmin(admin.ModelAdmin):
+    list_display = ["id", "user", "file"]
+    list_filter = ["user"]
+    search_fields = ["user", "file"]

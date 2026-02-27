@@ -56,3 +56,15 @@ class File(CreatedUpdatedAbstractModel):
 
     def __str__(self):
         return self.name
+
+
+class FavouriteFile(CreatedUpdatedAbstractModel):
+    user = models.ForeignKey(
+        "authentication.User", on_delete=models.CASCADE, related_name="favourite_user"
+    )
+    file = models.ForeignKey(
+        "content.File", on_delete=models.CASCADE, related_name="favourite_file"
+    )
+
+    class Meta:
+        unique_together = ("user", "file")
