@@ -1,8 +1,10 @@
+from drf_yasg import openapi
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
 
 from apps.content.api.v1.controllers.files import (
     FileDownloadController,
+    RecentFilesController,
     TusWebhookController,
 )
 from apps.content.models import File
@@ -40,3 +42,23 @@ class FileDownloadView(APIViewObject):
         return FileDownloadController(
             request=request, file_obj=self.get_object()
         ).execute()
+
+
+class RecentFilesAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: RecentFilesController},
+        tags=["File"],
+        operation_description="Recent files",
+        manual_parameters=[
+            openapi.Parameter(
+                name="size",
+                in_=openapi.IN_QUERY,
+                description="Quantity of recent files",
+                type=openapi.TYPE_INTEGER,
+            ),
+        ],
+    )
+    def get(self, request, *args, **kwargs):
+        return RecentFilesController(request=request).execute()
