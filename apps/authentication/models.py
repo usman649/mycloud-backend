@@ -14,6 +14,7 @@ class User(AbstractBaseUser, PermissionsMixin):
         max_length=100, unique=True, default=uuid.uuid4, editable=False
     )
     phone_number = models.CharField(max_length=14, validators=[validate_number])
+    image = models.FileField(upload_to="users/images/", blank=True, null=True)
     password = models.CharField()
     verified = models.BooleanField(default=False)
     is_staff = models.BooleanField(default=False)

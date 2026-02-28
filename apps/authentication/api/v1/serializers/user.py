@@ -65,3 +65,11 @@ class RegisterSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data["password"] = make_password(validated_data["password"])
         return super().create(validated_data)
+
+
+class UserUpdateSerializer(serializers.Serializer):
+    image = serializers.FileField(required=False)
+    full_name = serializers.CharField(required=False)
+    old_password = serializers.CharField(write_only=True, required=False)
+    new_password = serializers.CharField(write_only=True, required=False)
+    confirm_password = serializers.CharField(write_only=True, required=False)
