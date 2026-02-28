@@ -69,3 +69,33 @@ class FavouriteFile(CreatedUpdatedAbstractModel):
 
     class Meta:
         unique_together = ("user", "file")
+
+
+class FileShare(CreatedUpdatedAbstractModel):
+    owner = models.ForeignKey(
+        "authentication.User", on_delete=models.CASCADE, related_name="shared_by_me"
+    )
+    shared_with = models.ForeignKey(
+        "authentication.User", on_delete=models.CASCADE, related_name="shared_with_me"
+    )
+    file = models.ForeignKey(
+        "content.File",
+        on_delete=models.CASCADE,
+        related_name="shares",
+        null=True,
+        blank=True,
+    )
+    folder = models.ForeignKey(
+        "content.Folder",
+        on_delete=models.CASCADE,
+        related_name="shares",
+        null=True,
+        blank=True,
+    )
+
+    class Meta:
+        unique_together = ("owner", "shared_with", "file", "folder")
+
+    def __str__(self):
+        item = self.file or self.folder
+        return f"{self.owner} -> {self.shared_with} ({item})"

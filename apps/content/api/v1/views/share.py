@@ -1,0 +1,63 @@
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.views import APIView
+
+from apps.content.api.v1.controllers.share import (
+    FileShareController,
+    SharedUserFilesController,
+    SharedWithMeController,
+)
+from apps.core.swagger import auto_schema
+
+
+class FileShareAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={201: FileShareController},
+        tags=["Share"],
+        operation_description="Share files/folders with a user by phone number",
+    )
+    def post(self, request, *args, **kwargs):
+        return FileShareController(request=request).execute()
+
+    @auto_schema(
+        controller_map={200: FileShareController},
+        tags=["Share"],
+        operation_description="List all shares you've granted",
+    )
+    def get(self, request, *args, **kwargs):
+        return FileShareController(request=request).execute()
+
+    @auto_schema(
+        controller_map={200: FileShareController},
+        tags=["Share"],
+        operation_description="Revoke specific file/folder shares",
+    )
+    def delete(self, request, *args, **kwargs):
+        return FileShareController(request=request).execute()
+
+
+class SharedWithMeAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: SharedWithMeController},
+        tags=["Share"],
+        operation_description="List users who shared files with me",
+    )
+    def get(self, request, *args, **kwargs):
+        return SharedWithMeController(request=request).execute()
+
+
+class SharedUserFilesAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: SharedUserFilesController},
+        tags=["Share"],
+        operation_description="View files/folders shared by a specific user",
+    )
+    def get(self, request, user_id, folder_id=None, *args, **kwargs):
+        return SharedUserFilesController(
+            request=request, user_id=user_id, folder_id=folder_id
+        ).execute()
