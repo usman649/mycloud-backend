@@ -1,4 +1,3 @@
-from django.contrib.auth.hashers import check_password
 from drf_yasg.openapi import Response
 from rest_framework import status
 from rest_framework_simplejwt.exceptions import TokenError
@@ -25,11 +24,7 @@ from apps.authentication.utils.otp import (
 from apps.core.controllers import BaseController, BaseCRUDController
 from apps.core.exceptions import (
     InvalidAuthCredentialsException,
-    NewPasswordRequiredException,
     ObjectNotFoundException,
-    OldPasswordRequiredException,
-    PasswordIncorrectException,
-    PasswordsDontMatchException,
     UserAlreadyExistsException,
 )
 
@@ -222,42 +217,9 @@ class UserUpdateController(BaseCRUDController):
     serializer_class = UserUpdateSerializer
 
     def patch(self, *args, **kwargs):
-        user = self.request.user
-
         serializer = self.serializer_class(
-            instance=user, data=self.request.data, partial=True
+            instance=self.request.user, data=self.request.data, partial=True
         )
         serializer.is_valid(raise_exception=True)
-
-        data = serializer.validated_data
-
-        old_password = data.get("old_password")
-        new_password = data.get("new_password")
-        confirm_password = data.get("confirm_password")
-        full_name = data.get("full_name")
-        image = data.get("image")
-
-        if old_password or new_password or confirm_password:
-            if not old_password:
-                raise OldPasswordRequiredException("Old password required")
-
-            if not check_password(old_password, user.password):
-                raise PasswordIncorrectException("Incorrect old password")
-
-            if not new_password:
-                raise NewPasswordRequiredException("New password required")
-
-            if new_password != confirm_password:
-                raise PasswordsDontMatchException("Passwords do not match")
-
-            user.set_password(new_password)
-
-        if full_name:
-            user.full_name = full_name
-
-        if image:
-            user.image = image
-
-        user.save()
-
+        user = serializer.save()
         return self.get_response_object(user, context={"request": self.request})
