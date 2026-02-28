@@ -4,10 +4,7 @@ from django.conf import settings
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.authentication.models import User
-from apps.content.api.v1.serializers.files import (
-    FileDownloadSerializer,
-    FilePreviewSerializer,
-)
+from apps.content.api.v1.serializers.files import FileDownloadSerializer
 from apps.content.minio_service import minio_client
 from apps.content.models import File
 from apps.core.controllers import BaseController, BaseCRUDController
@@ -138,39 +135,6 @@ class FileDownloadController(BaseCRUDController):
             response_headers={
                 "response-content-disposition": f'attachment; filename="{file.name}"'
             },
-            expires=timedelta(hours=1),
-        )
-
-        return self.get_response_object(
-            obj={
-                "url": url,
-                "name": file.name,
-                "mime_type": file.mime_type,
-                "size": file.size,
-            },
-            status_code=200,
-            context={"request": self.request},
-        )
-
-
-class FilePreviewController(BaseCRUDController):
-    response_serializer_class = FilePreviewSerializer
-
-    def __init__(self, request, file_obj: File):
-        super().__init__(request)
-        self.file_obj = file_obj
-
-    def get(self, *args, **kwargs):
-        file = File.objects.filter(id=self.file_obj.id).first()
-        if not file:
-            raise ObjectNotFoundException("File not found")
-
-        if file.upload_status != File.UploadStatus.COMPLETED:
-            raise ObjectNotFoundException("File upload is not completed yet")
-
-        url = minio_client.presigned_get_object(
-            bucket_name=settings.MINIO_BUCKET,
-            object_name=file.minio_path,
             expires=timedelta(hours=1),
         )
 
