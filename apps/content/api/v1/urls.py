@@ -32,7 +32,7 @@ urlpatterns = [
         name="favourite-file-create-list",
     ),
     path(
-        "favourite-file/<int:id>/",
+        "favourite-file/<uuid:pk>/",
         views.FavouriteFileDeleteAPIView.as_view(),
         name="favourite-file-delete",
     ),
