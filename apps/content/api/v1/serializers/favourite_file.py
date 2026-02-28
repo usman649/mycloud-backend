@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
 from apps.authentication.api.v1.serializers.user import UserSerializer
-from apps.content.api.v1.serializers.folder import FileSerializer
+from apps.content.api.v1.serializers.files import FileSerializer
 from apps.content.models import FavouriteFile
 
 

@@ -4,7 +4,7 @@ from apps.content.api.v1 import views
 
 urlpatterns = [
     path(
-        "folder/<int:id>/breadcrumb/",
+        "folder/<uuid:pk>/breadcrumb/",
         views.FolderBreadcrumbAPIView.as_view(),
         name="folder-breadcrumb",
     ),
@@ -22,7 +22,7 @@ urlpatterns = [
         name="folder-create-list",
     ),
     path(
-        "folder/<int:id>/",
+        "folder/<uuid:pk>/",
         views.FolderDetailAPIView.as_view(),
         name="folder-detail",
     ),
@@ -35,6 +35,21 @@ urlpatterns = [
         "favourite-file/<int:id>/",
         views.FavouriteFileDeleteAPIView.as_view(),
         name="favourite-file-delete",
+    ),
+    path(
+        "folder-file/move/",
+        views.FolderFileMoveAPIView.as_view(),
+        name="folder-file-move",
+    ),
+    path(
+        "folder-file/delete/",
+        views.FolderFileDeleteAPIView.as_view(),
+        name="folder-file-delete",
+    ),
+    path(
+        "folder-file/rename/",
+        views.FolderFileRenameAPIView.as_view(),
+        name="folder-file-rename",
     ),
     path(
         "files/<uuid:pk>/preview/",
