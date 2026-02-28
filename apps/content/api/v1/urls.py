@@ -51,4 +51,9 @@ urlpatterns = [
         views.FolderFileRenameAPIView.as_view(),
         name="folder-file-rename",
     ),
+    path(
+        "recent-files/",
+        views.RecentFilesAPIView.as_view(),
+        name="recent-files",
+    ),
 ]
