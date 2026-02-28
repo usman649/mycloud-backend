@@ -5,8 +5,6 @@ from apps.content.api.v1.controllers.favourite_file import (
     FavouriteFileCreateListController,
     FavouriteFileDeleteController,
 )
-from apps.content.models import FavouriteFile
-from apps.core.core import APIViewObject
 from apps.core.swagger import auto_schema
 
 
@@ -30,10 +28,8 @@ class FavouriteFileCreateListAPIView(APIView):
         return FavouriteFileCreateListController(request=request).execute()
 
 
-class FavouriteFileDeleteAPIView(APIViewObject):
+class FavouriteFileDeleteAPIView(APIView):
     permission_classes = [IsAuthenticated]
-    model = FavouriteFile
-    lookup_field = "id"
 
     @auto_schema(
         controller_map={204: FavouriteFileDeleteController},
@@ -42,5 +38,5 @@ class FavouriteFileDeleteAPIView(APIViewObject):
     )
     def delete(self, request, *args, **kwargs):
         return FavouriteFileDeleteController(
-            request=request, favourite_file_object=self.get_object()
+            request=request, file_id=self.kwargs.get("pk")
         ).execute()
