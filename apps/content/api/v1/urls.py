@@ -36,4 +36,19 @@ urlpatterns = [
         views.FavouriteFileDeleteAPIView.as_view(),
         name="favourite-file-delete",
     ),
+    path(
+        "folder-file/move/",
+        views.FolderFileMoveAPIView.as_view(),
+        name="folder-file-move",
+    ),
+    path(
+        "folder-file/delete/",
+        views.FolderFileDeleteAPIView.as_view(),
+        name="folder-file-delete",
+    ),
+    path(
+        "folder-file/rename/",
+        views.FolderFileRenameAPIView.as_view(),
+        name="folder-file-rename",
+    ),
 ]

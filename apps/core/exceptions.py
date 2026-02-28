@@ -197,3 +197,39 @@ class UserDoesNotExistsException(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+
+class FolderNotMoveException(BaseAPIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_message = _("Cannot move folder into its child")
+    default_message_key = "can_not_move_folder_into_its_child"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class FolderNotFoundException(BaseAPIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = _("Folder not found")
+    default_message_key = "folder_not_found"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class FileNotFoundException(BaseAPIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = _("File not found")
+    default_message_key = "file_not_found"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class TypeShouldBeFolderOrFileException(BaseAPIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = _("Type should be folder or file")
+    default_message_key = "type_should_be_folder_or_file"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
