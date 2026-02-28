@@ -4,6 +4,7 @@ from rest_framework.views import APIView
 
 from apps.content.api.v1.controllers.files import (
     FileDownloadController,
+    FilePreviewController,
     RecentFilesController,
     TusWebhookController,
 )
@@ -40,6 +41,23 @@ class FileDownloadView(APIViewObject):
     )
     def get(self, request, *args, **kwargs):
         return FileDownloadController(
+            request=request, file_obj=self.get_object()
+        ).execute()
+
+
+class FilePreviewView(APIViewObject):
+    permission_classes = [IsAuthenticated]
+    model = File
+    lookup_field = "pk"
+
+    @auto_schema(
+        controller_map={200: FilePreviewController},
+        tags=["File"],
+        operation_description="Endpoint to preview a meida file. "
+        "The file will be streamed from MinIO to the client. ",
+    )
+    def get(self, request, *args, **kwargs):
+        return FilePreviewController(
             request=request, file_obj=self.get_object()
         ).execute()
 
