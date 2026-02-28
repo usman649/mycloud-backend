@@ -52,6 +52,11 @@ urlpatterns = [
         name="folder-file-rename",
     ),
     path(
+        "files/<uuid:pk>/preview/",
+        views.FilePreviewView.as_view(),
+        name="files-preview",
+    ),
+    path(
         "recent-files/",
         views.RecentFilesAPIView.as_view(),
         name="recent-files",

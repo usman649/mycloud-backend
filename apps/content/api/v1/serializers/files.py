@@ -5,7 +5,7 @@ from apps.content.models import File
 
 
 class FileSerializer(serializers.ModelSerializer):
-    owner = UserSerializer()
+    owner = UserSerializer(read_only=True)
     is_favourite = serializers.BooleanField(read_only=True)
 
     class Meta:
@@ -24,6 +24,13 @@ class FileSerializer(serializers.ModelSerializer):
 
 
 class FileDownloadSerializer(serializers.Serializer):
+    url = serializers.CharField()
+    name = serializers.CharField()
+    mime_type = serializers.CharField()
+    size = serializers.IntegerField()
+
+
+class FilePreviewSerializer(serializers.Serializer):
     url = serializers.CharField()
     name = serializers.CharField()
     mime_type = serializers.CharField()
