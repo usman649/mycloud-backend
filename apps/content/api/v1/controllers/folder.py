@@ -15,6 +15,7 @@ from apps.content.models import FavouriteFile, File, Folder
 from apps.core.controllers.controllers import BaseController, BaseCRUDController
 from apps.core.exceptions import (
     FileNotFoundException,
+    FolderCanNotBeMovedIntoItselfException,
     FolderNotFoundException,
     FolderNotMoveException,
     TypeShouldBeFolderOrFileException,
@@ -115,7 +116,9 @@ class FolderFileMoveController(BaseCRUDController):
 
         for folder in folders:
             if target_folder and folder.id == target_folder.id:
-                continue
+                raise FolderCanNotBeMovedIntoItselfException(
+                    "Folder can not be moved into itself"
+                )
 
             if target_folder:
                 parent = target_folder
@@ -130,7 +133,7 @@ class FolderFileMoveController(BaseCRUDController):
             folder.save(update_fields=["parent"])
 
         return self.get_response_object(
-            status_code=status.HTTP_204_NO_CONTENT, context={"request": self.request}
+            status_code=status.HTTP_200_OK, context={"request": self.request}
         )
 
 

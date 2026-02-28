@@ -18,7 +18,7 @@ from apps.core.swagger import auto_schema
 class FolderBreadcrumbAPIView(APIViewObject):
     permission_classes = [IsAuthenticated]
     model = Folder
-    lookup_field = "id"
+    lookup_field = "pk"
 
     @auto_schema(
         controller_map={200: FolderBreadcrumbController},
@@ -54,7 +54,7 @@ class FolderCreateListAPIView(APIView):
 class FolderDetailAPIView(APIViewObject):
     permission_classes = [IsAuthenticated]
     model = Folder
-    lookup_field = "id"
+    lookup_field = "pk"
 
     @auto_schema(
         controller_map={200: FolderDetailController},

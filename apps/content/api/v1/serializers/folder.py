@@ -1,5 +1,3 @@
-import uuid
-
 from rest_framework import serializers
 
 from apps.authentication.api.v1.serializers.user import UserSerializer
@@ -31,7 +29,7 @@ class FolderCreateSerializer(serializers.ModelSerializer):
 
 
 class FolderSerializer(serializers.ModelSerializer):
-    owner = UserSerializer()
+    owner = UserSerializer(read_only=True)
 
     class Meta:
         model = Folder
@@ -39,12 +37,12 @@ class FolderSerializer(serializers.ModelSerializer):
 
 
 class FolderFileMoveSerializer(serializers.Serializer):
-    target_folder = serializers.IntegerField(required=True)
+    target_folder = serializers.UUIDField(required=True)
     files = serializers.ListField(
         child=serializers.UUIDField(), required=False, default=[]
     )
     folders = serializers.ListField(
-        child=serializers.IntegerField(), required=False, default=[]
+        child=serializers.UUIDField(), required=False, default=[]
     )
 
 
@@ -53,24 +51,11 @@ class FolderFileDeleteSerializer(serializers.Serializer):
         child=serializers.UUIDField(), required=False, default=[]
     )
     folders = serializers.ListField(
-        child=serializers.IntegerField(), required=False, default=[]
+        child=serializers.UUIDField(), required=False, default=[]
     )
 
 
-class FlexibleIdField(serializers.Field):
-    def to_internal_value(self, data):
-        try:
-            return uuid.UUID(str(data))
-        except (ValueError, AttributeError):
-            pass
-
-        try:
-            return int(data)
-        except (ValueError, TypeError) as err:
-            raise serializers.ValidationError("Must be integer or UUID") from err
-
-
 class FolderFileRenameSerializer(serializers.Serializer):
-    id = FlexibleIdField()
+    id = serializers.UUIDField()
     type = serializers.CharField()
     name = serializers.CharField()

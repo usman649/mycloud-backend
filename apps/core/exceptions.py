@@ -233,3 +233,12 @@ class TypeShouldBeFolderOrFileException(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+
+class FolderCanNotBeMovedIntoItselfException(BaseAPIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = _("Folder can not be moved into itself")
+    default_message_key = "folder_can_not_be_moved_into_itself"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)

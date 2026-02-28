@@ -4,8 +4,7 @@ from django.conf import settings
 from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.authentication.models import User
-from apps.content.api.v1.serializers.files import FileDownloadSerializer
-from apps.content.api.v1.serializers.folder import FileSerializer
+from apps.content.api.v1.serializers.files import FileDownloadSerializer, FileSerializer
 from apps.content.minio_service import minio_client
 from apps.content.models import File
 from apps.core.controllers import BaseController, BaseCRUDController
