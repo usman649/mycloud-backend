@@ -12,6 +12,7 @@ from apps.authentication.api.v1.serializers.user import (
     UserLoginSerializer,
     UserMeSerializer,
     UserSerializer,
+    UserUpdateSerializer,
 )
 from apps.authentication.models import User
 from apps.authentication.utils.otp import (
@@ -209,3 +210,16 @@ class RefreshTokenController(BaseController):
             raise InvalidAuthCredentialsException(
                 message="Invalid refresh token."
             ) from None
+
+
+class UserUpdateController(BaseCRUDController):
+    response_serializer_class = UserMeSerializer
+    serializer_class = UserUpdateSerializer
+
+    def patch(self, *args, **kwargs):
+        serializer = self.serializer_class(
+            instance=self.request.user, data=self.request.data, partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return self.get_response_object(user, context={"request": self.request})

@@ -2,7 +2,13 @@ from django.contrib.auth.hashers import make_password
 from rest_framework import serializers
 
 from apps.authentication.models import User
-from apps.core.exceptions import ValidationError
+from apps.core.exceptions import (
+    NewPasswordRequiredException,
+    OldPasswordRequiredException,
+    PasswordIncorrectException,
+    PasswordsDontMatchException,
+    ValidationError,
+)
 
 
 class UserMeSerializer(serializers.Serializer):
@@ -65,3 +71,56 @@ class RegisterSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         validated_data["password"] = make_password(validated_data["password"])
         return super().create(validated_data)
+
+
+class UserUpdateSerializer(serializers.ModelSerializer):
+    old_password = serializers.CharField(write_only=True, required=False)
+    new_password = serializers.CharField(write_only=True, required=False)
+    confirm_password = serializers.CharField(write_only=True, required=False)
+
+    class Meta:
+        model = User
+        fields = (
+            "id",
+            "image",
+            "full_name",
+            "old_password",
+            "new_password",
+            "confirm_password",
+        )
+
+    def validate(self, attrs):
+        user = self.instance
+
+        old_password = attrs.get("old_password")
+        new_password = attrs.get("new_password")
+        confirm_password = attrs.get("confirm_password")
+
+        if old_password or new_password or confirm_password:
+            if not old_password:
+                raise OldPasswordRequiredException("Old password required")
+
+            if not user.check_password(old_password):
+                raise PasswordIncorrectException("Incorrect old password")
+
+            if not new_password:
+                raise NewPasswordRequiredException("New password required")
+
+            if new_password != confirm_password:
+                raise PasswordsDontMatchException("Passwords do not match")
+
+        return attrs
+
+    def update(self, instance, validated_data):
+        validated_data.pop("old_password", None)
+        new_password = validated_data.pop("new_password", None)
+        validated_data.pop("confirm_password", None)
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+
+        if new_password:
+            instance.set_password(new_password)
+
+        instance.save()
+        return instance

@@ -8,7 +8,10 @@ from apps.authentication.api.v1.controllers.auth import (
     UserLoginController,
     UserMeController,
     UserRegisterController,
+    UserUpdateController,
 )
+from apps.authentication.models import User
+from apps.core.core import APIViewObject
 from apps.core.swagger import auto_schema
 
 
@@ -87,3 +90,17 @@ class RefreshTokenView(APIView):
     )
     def post(self, request, *args, **kwargs):
         return RefreshTokenController(request=request).execute()
+
+
+class UserUpdateAPIView(APIViewObject):
+    permission_classes = [IsAuthenticated]
+    model = User
+    lookup_field = "id"
+
+    @auto_schema(
+        controller_map={201: UserUpdateController},
+        tags=["User"],
+        operation_description="User update",
+    )
+    def patch(self, request, *args, **kwargs):
+        return UserUpdateController(request=request).execute()

@@ -13,4 +13,5 @@ urlpatterns = [
         name="users-token-refresh",
     ),
     path("users/me/", views.UserMeView.as_view(), name="users-me"),
+    path("users/<int:id>/", views.UserUpdateAPIView.as_view(), name="users-update"),
 ]
