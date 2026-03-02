@@ -54,6 +54,7 @@ class File(CreatedUpdatedAbstractModel):
     size = models.BigIntegerField(null=True, blank=True)
     mime_type = models.CharField(max_length=255, blank=True, default="")
     minio_path = models.CharField(max_length=500, blank=True, default="")
+    thumbnail_path = models.CharField(max_length=500, blank=True, default="")
 
     def __str__(self):
         return self.name
