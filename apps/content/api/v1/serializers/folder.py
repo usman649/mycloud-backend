@@ -37,7 +37,7 @@ class FolderSerializer(serializers.ModelSerializer):
 
 
 class FolderFileMoveSerializer(serializers.Serializer):
-    target_folder = serializers.UUIDField(required=True)
+    target_folder = serializers.UUIDField(required=False, allow_null=True, default=None)
     files = serializers.ListField(
         child=serializers.UUIDField(), required=False, default=[]
     )

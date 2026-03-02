@@ -106,9 +106,14 @@ class FolderFileMoveController(BaseCRUDController):
         file_ids = data.get("files", [])
         folder_ids = data.get("folders", [])
 
-        target_folder = Folder.objects.filter(id=target_folder_id, owner=user).first()
-        if not target_folder:
-            raise FolderNotFoundException("Folder not found")
+        if target_folder_id is not None:
+            target_folder = Folder.objects.filter(
+                id=target_folder_id, owner=user
+            ).first()
+            if not target_folder:
+                raise FolderNotFoundException("Folder not found")
+        else:
+            target_folder = None
 
         File.objects.filter(id__in=file_ids, owner=user).update(folder=target_folder)
 
