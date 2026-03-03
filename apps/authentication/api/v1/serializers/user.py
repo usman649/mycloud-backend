@@ -15,6 +15,7 @@ class UserMeSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     full_name = serializers.CharField()
     phone_number = serializers.CharField()
+    image = serializers.FileField()
 
 
 class RefreshTokenSerializer(serializers.Serializer):
