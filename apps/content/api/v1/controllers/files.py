@@ -77,12 +77,15 @@ class TusWebhookController(BaseController):
         )
         file = File.objects.filter(tus_id=tus_id).first()
 
-        if file:
-            if file.mime_type.startswith("video/"):
-                generate_video_thumbnail.delay(str(file.id))
+        if not file:
+            return ObjectNotFoundException("File not found")
 
-            elif file.mime_type.startswith("image/"):
-                generate_image_thumbnail.delay(str(file.id))
+        mime_type = file.mime_type
+
+        if mime_type.startswith("video/"):
+            generate_video_thumbnail.delay(str(file.id))
+        elif mime_type.startswith("image/"):
+            generate_image_thumbnail.delay(str(file.id))
 
         return self.get_response_object(
             obj={"message": "File upload completed."},
