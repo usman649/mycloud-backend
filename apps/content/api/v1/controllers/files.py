@@ -9,7 +9,7 @@ from apps.content.api.v1.serializers.files import (
     FilePreviewSerializer,
     FileSerializer,
 )
-from apps.content.api.v1.tasks import generate_video_thumbnail
+from apps.content.api.v1.tasks import generate_image_thumbnail, generate_video_thumbnail
 from apps.content.minio_service import minio_client
 from apps.content.models import File
 from apps.core.controllers import BaseController, BaseCRUDController
@@ -76,8 +76,13 @@ class TusWebhookController(BaseController):
             minio_path=minio_path,
         )
         file = File.objects.filter(tus_id=tus_id).first()
-        if file and file.mime_type.startswith("video/"):
-            generate_video_thumbnail.delay(str(file.id))
+
+        if file:
+            if file.mime_type.startswith("video/"):
+                generate_video_thumbnail.delay(str(file.id))
+
+            elif file.mime_type.startswith("image/"):
+                generate_image_thumbnail.delay(str(file.id))
 
         return self.get_response_object(
             obj={"message": "File upload completed."},
