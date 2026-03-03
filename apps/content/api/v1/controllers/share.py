@@ -74,6 +74,7 @@ class FileShareController(BaseCRUDController):
             )
 
         return self.get_response(
+            obj={"message": "Files and folders shared successfully"},
             status_code=201,
             context={"request": self.request},
         )
@@ -113,7 +114,7 @@ class FileShareController(BaseCRUDController):
                 folder_id__in=folder_ids,
             ).delete()
 
-        return self.get_response_object(
+        return self.get_response(
             obj={"message": "Shared objects removed"},
             status_code=204,
             context={"request": self.request},
