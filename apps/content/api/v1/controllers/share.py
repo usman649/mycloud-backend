@@ -73,7 +73,7 @@ class FileShareController(BaseCRUDController):
                 folder=folder,
             )
 
-        return self.get_response(
+        return self.get_response_object(
             obj={"message": "Files and folders shared successfully"},
             status_code=201,
             context={"request": self.request},
