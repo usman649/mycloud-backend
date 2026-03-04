@@ -60,5 +60,5 @@ class FileShareSerializer(serializers.ModelSerializer):
 
 
 class SharedWithMeUserSerializer(serializers.Serializer):
-    owner = UserSerializer()
+    owner = UserSerializer(read_only=True)
     shared_count = serializers.IntegerField()
