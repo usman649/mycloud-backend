@@ -1,4 +1,6 @@
 from django.db.models import Count
+from rest_framework import status
+from rest_framework.response import Response
 
 from apps.authentication.models import User
 from apps.content.api.v1.serializers.files import FileSerializer
@@ -51,6 +53,14 @@ class FileShareController(BaseCRUDController):
                     message_key="file_not_found",
                 )
 
+            shared_file = FileShare.objects.filter(
+                owner=self.request.user,
+                shared_with=shared_with,
+                file=file,
+            ).first()
+            if shared_file:
+                continue
+
             FileShare.objects.create(
                 owner=self.request.user,
                 shared_with=shared_with,
@@ -67,16 +77,23 @@ class FileShareController(BaseCRUDController):
                     message_key="folder_not_found",
                 )
 
+            shared_folder = FileShare.objects.filter(
+                owner=self.request.user,
+                shared_with=shared_with,
+                folder=folder,
+            ).first()
+            if shared_folder:
+                continue
+
             FileShare.objects.create(
                 owner=self.request.user,
                 shared_with=shared_with,
                 folder=folder,
             )
 
-        return self.get_response_object(
-            obj={"message": "Files and folders shared successfully"},
-            status_code=201,
-            context={"request": self.request},
+        return Response(
+            data={"message": "Files and folders shared successfully"},
+            status=status.HTTP_201_CREATED,
         )
 
     def get(self, *args, **kwargs):
@@ -114,10 +131,9 @@ class FileShareController(BaseCRUDController):
                 folder_id__in=folder_ids,
             ).delete()
 
-        return self.get_response(
-            obj={"message": "Shared objects removed"},
-            status_code=204,
-            context={"request": self.request},
+        return Response(
+            data={"message": "Files and folders shared successfully"},
+            status=status.HTTP_204_NO_CONTENT,
         )
 
 
@@ -125,10 +141,8 @@ class SharedWithMeController(BaseCRUDController):
     response_serializer_class = SharedWithMeUserSerializer
 
     def get(self, *args, **kwargs):
-        results = (
-            FileShare.objects.filter(shared_with=self.request.user)
-            .values("owner__id", "owner__full_name", "owner__phone_number")
-            .annotate(shared_count=Count("id"))
+        results = FileShare.objects.filter(shared_with=self.request.user).annotate(
+            shared_count=Count("id")
         )
         return self.get_response(
             results,
@@ -160,7 +174,6 @@ class SharedUserFilesController(BaseCRUDController):
                 message="You don't have access to this user's files",
                 message_key="no_access",
             )
-
         if self.folder_id:
             folder = Folder.objects.filter(id=self.folder_id, owner=owner).first()
             if not folder:

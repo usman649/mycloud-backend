@@ -1,7 +1,13 @@
 from django.contrib import admin
 
 from apps.authentication.models import User
-from apps.content.models import FavouriteFile, File, Folder
+from apps.content.models import FavouriteFile, File, FileShare, Folder
+
+
+@admin.register(FileShare)
+class FileShareAdmin(admin.ModelAdmin):
+    list_display = ["id", "owner", "shared_with", "file", "folder", "created_at"]
+    search_fields = ["owner__full_name", "shared_with__full_name", "folder__name"]
 
 
 @admin.register(User)
