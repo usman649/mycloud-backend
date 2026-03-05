@@ -81,4 +81,14 @@ urlpatterns = [
         views.SharedUserFilesAPIView.as_view(),
         name="shared-user-folder-files",
     ),
+    path(
+        "pinned-folders/",
+        views.PinnedFoldersCreateListAPIView.as_view(),
+        name="pinned-folders-create-list-delete",
+    ),
+    path(
+        "pinned-folders/<uuid:pk>/",
+        views.PinnedFoldersDeleteAPIView.as_view(),
+        name="pinned-folders-delete",
+    ),
 ]

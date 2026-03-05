@@ -100,3 +100,15 @@ class FileShare(CreatedUpdatedAbstractModel):
     def __str__(self):
         item = self.file or self.folder
         return f"{self.owner} -> {self.shared_with} ({item})"
+
+
+class PinnedFolder(CreatedUpdatedAbstractModel):
+    user = models.ForeignKey(
+        "authentication.User", on_delete=models.CASCADE, related_name="pinned_users"
+    )
+    folder = models.ForeignKey(
+        "content.Folder", on_delete=models.CASCADE, related_name="pinned_folders"
+    )
+
+    class Meta:
+        unique_together = ("user", "folder")
