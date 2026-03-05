@@ -278,3 +278,12 @@ class PasswordsDontMatchException(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+
+class PinnedFolderLimitException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = _("You can pin maximum 5 folders")
+    default_message_key = "you_can_pin_maximum_5_folders"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
