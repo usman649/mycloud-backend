@@ -98,33 +98,35 @@ class FileShareController(BaseCRUDController):
         serializer = FileShareDeleteSerializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
 
-        phone_number = serializer.validated_data.get("phone_number")
-        shared_with = User.objects.filter(phone_number=phone_number).first()
-        if not shared_with:
-            raise ObjectNotFoundException(
-                message="User with this phone number not found",
-                message_key="user_not_found",
-            )
-
+        phone_numbers = serializer.validated_data.get("phone_numbers", [])
         file_ids = serializer.validated_data.get("file_ids", [])
         folder_ids = serializer.validated_data.get("folder_ids", [])
+
+        shared_with_users = list(User.objects.filter(phone_number__in=phone_numbers))
+        existing_numbers = {user.phone_number for user in shared_with_users}
+        missing_numbers = set(phone_numbers) - existing_numbers
+        if missing_numbers:
+            raise ObjectNotFoundException(
+                message=f"Users not found for numbers: {', '.join(missing_numbers)}",
+                message_key="user_not_found",
+            )
 
         if file_ids:
             FileShare.objects.filter(
                 owner=self.request.user,
-                shared_with=shared_with,
+                shared_with__in=shared_with_users,
                 file_id__in=file_ids,
             ).delete()
 
         if folder_ids:
             FileShare.objects.filter(
                 owner=self.request.user,
-                shared_with=shared_with,
+                shared_with__in=shared_with_users,
                 folder_id__in=folder_ids,
             ).delete()
 
         return Response(
-            data={"message": "Files and folders shared successfully"},
+            data={"message": "Files and folders unshared successfully"},
             status=status.HTTP_204_NO_CONTENT,
         )
 
