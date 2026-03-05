@@ -95,7 +95,14 @@ class FileShare(CreatedUpdatedAbstractModel):
     )
 
     class Meta:
-        unique_together = ("owner", "shared_with", "file", "folder")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "shared_with", "file"], name="unique_file_share"
+            ),
+            models.UniqueConstraint(
+                fields=["owner", "shared_with", "folder"], name="unique_folder_share"
+            ),
+        ]
 
     def __str__(self):
         item = self.file or self.folder

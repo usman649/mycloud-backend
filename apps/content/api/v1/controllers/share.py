@@ -28,68 +28,60 @@ class FileShareController(BaseCRUDController):
         serializer = self.serializer_class(data=self.request.data)
         serializer.is_valid(raise_exception=True)
 
-        phone_number = serializer.validated_data.get("phone_number")
-        shared_with = User.objects.filter(phone_number=phone_number).first()
-        if not shared_with:
+        phone_numbers = serializer.validated_data.get("phone_numbers", [])
+        file_ids = serializer.validated_data.get("file_ids", [])
+        folder_ids = serializer.validated_data.get("folder_ids", [])
+
+        shared_with_users = list(User.objects.filter(phone_number__in=phone_numbers))
+        files = list(File.objects.filter(id__in=file_ids, owner=self.request.user))
+        folders = list(
+            Folder.objects.filter(id__in=folder_ids, owner=self.request.user)
+        )
+
+        existing_numbers = {user.phone_number for user in shared_with_users}
+        missing_numbers = set(phone_numbers) - existing_numbers
+        if missing_numbers:
             raise ObjectNotFoundException(
-                message="User with this phone number not found",
+                message=f"Users not found for numbers: {', '.join(missing_numbers)}",
                 message_key="user_not_found",
             )
 
-        if shared_with == self.request.user:
+        if self.request.user in shared_with_users:
             raise ValidationError(
                 message="You cannot share with yourself",
                 message_key="cannot_share_with_yourself",
             )
 
-        file_ids = serializer.validated_data.get("file_ids", [])
-        folder_ids = serializer.validated_data.get("folder_ids", [])
-
-        for file_id in file_ids:
-            file = File.objects.filter(id=file_id, owner=self.request.user).first()
-            if not file:
-                raise ObjectNotFoundException(
-                    message="File not found",
-                    message_key="file_not_found",
-                )
-
-            shared_file = FileShare.objects.filter(
-                owner=self.request.user,
-                shared_with=shared_with,
-                file=file,
-            ).first()
-            if shared_file:
-                continue
-
-            FileShare.objects.create(
-                owner=self.request.user,
-                shared_with=shared_with,
-                file=file,
+        found_file_ids = {file.id for file in files}
+        missing_files = set(file_ids) - found_file_ids
+        if missing_files:
+            raise ObjectNotFoundException(
+                message=f"Files not found: {missing_files}",
+                message_key="file_not_found",
             )
 
-        for folder_id in folder_ids:
-            folder = Folder.objects.filter(
-                id=folder_id, owner=self.request.user
-            ).first()
-            if not folder:
-                raise ObjectNotFoundException(
-                    message=f"Folder {folder_id} not found",
-                    message_key="folder_not_found",
-                )
-
-            shared_folder = FileShare.objects.filter(
-                owner=self.request.user,
-                shared_with=shared_with,
-                folder=folder,
-            ).first()
-            if shared_folder:
-                continue
-
-            FileShare.objects.create(
-                owner=self.request.user,
-                shared_with=shared_with,
-                folder=folder,
+        found_folder_ids = {folder.id for folder in folders}
+        missing_folders = set(folder_ids) - found_folder_ids
+        if missing_folders:
+            raise ObjectNotFoundException(
+                message=f"Folders not found: {missing_folders}",
+                message_key="folder_not_found",
             )
+
+        FileShare.objects.bulk_create(
+            [
+                FileShare(owner=self.request.user, shared_with=user, file=file)
+                for user in shared_with_users
+                for file in files
+            ]
+            + [
+                FileShare(owner=self.request.user, shared_with=user, folder=folder)
+                for user in shared_with_users
+                for folder in folders
+            ],
+            ignore_conflicts=True,
+            batch_size=500,
+        )
 
         return Response(
             data={"message": "Files and folders shared successfully"},
@@ -106,33 +98,35 @@ class FileShareController(BaseCRUDController):
         serializer = FileShareDeleteSerializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
 
-        phone_number = serializer.validated_data.get("phone_number")
-        shared_with = User.objects.filter(phone_number=phone_number).first()
-        if not shared_with:
-            raise ObjectNotFoundException(
-                message="User with this phone number not found",
-                message_key="user_not_found",
-            )
-
+        phone_numbers = serializer.validated_data.get("phone_numbers", [])
         file_ids = serializer.validated_data.get("file_ids", [])
         folder_ids = serializer.validated_data.get("folder_ids", [])
+
+        shared_with_users = list(User.objects.filter(phone_number__in=phone_numbers))
+        existing_numbers = {user.phone_number for user in shared_with_users}
+        missing_numbers = set(phone_numbers) - existing_numbers
+        if missing_numbers:
+            raise ObjectNotFoundException(
+                message=f"Users not found for numbers: {', '.join(missing_numbers)}",
+                message_key="user_not_found",
+            )
 
         if file_ids:
             FileShare.objects.filter(
                 owner=self.request.user,
-                shared_with=shared_with,
+                shared_with__in=shared_with_users,
                 file_id__in=file_ids,
             ).delete()
 
         if folder_ids:
             FileShare.objects.filter(
                 owner=self.request.user,
-                shared_with=shared_with,
+                shared_with__in=shared_with_users,
                 folder_id__in=folder_ids,
             ).delete()
 
         return Response(
-            data={"message": "Files and folders shared successfully"},
+            data={"message": "Files and folders unshared successfully"},
             status=status.HTTP_204_NO_CONTENT,
         )
 

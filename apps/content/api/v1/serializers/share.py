@@ -6,7 +6,7 @@ from apps.core.exceptions import ValidationError
 
 
 class FileShareCreateSerializer(serializers.Serializer):
-    phone_number = serializers.CharField()
+    phone_numbers = serializers.ListField(child=serializers.CharField())
     file_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, default=[]
     )
@@ -24,7 +24,7 @@ class FileShareCreateSerializer(serializers.Serializer):
 
 
 class FileShareDeleteSerializer(serializers.Serializer):
-    phone_number = serializers.CharField()
+    phone_numbers = serializers.ListField(child=serializers.CharField())
     file_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, default=[]
     )
