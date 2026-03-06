@@ -138,9 +138,8 @@ class SharedWithMeController(BaseCRUDController):
         results = FileShare.objects.filter(shared_with=self.request.user).annotate(
             shared_count=Count("id")
         )
-        return self.get_response(
+        return self.get_paginated_response(
             results,
-            many=True,
             context={"request": self.request},
         )
 
