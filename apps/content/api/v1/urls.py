@@ -91,4 +91,9 @@ urlpatterns = [
         views.PinnedFoldersDeleteAPIView.as_view(),
         name="pinned-folders-delete",
     ),
+    path(
+        "bulk-download/",
+        views.BulkDownloadAPIView.as_view(),
+        name="bulk-download",
+    ),
 ]
