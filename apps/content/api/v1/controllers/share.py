@@ -1,4 +1,4 @@
-from django.db.models import Count
+from django.db.models import Count, Q
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -6,18 +6,55 @@ from apps.authentication.models import User
 from apps.content.api.v1.serializers.files import FileSerializer
 from apps.content.api.v1.serializers.folder import FolderSerializer
 from apps.content.api.v1.serializers.share import (
+    FileAccessCheckerSerializer,
     FileShareCreateSerializer,
     FileShareDeleteSerializer,
     FileShareSerializer,
     SharedWithMeUserSerializer,
 )
 from apps.content.models import File, FileShare, Folder
-from apps.core.controllers import BaseCRUDController
+from apps.core.controllers import BaseController, BaseCRUDController
 from apps.core.exceptions import (
     ObjectNotFoundException,
     PermissionDeniedException,
     ValidationError,
 )
+
+
+class FileAccessCheckerController(BaseController):
+    serializer_class = FileAccessCheckerSerializer
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+
+        media_id = serializer.validated_data.get("media_id")
+
+        owner_media = User.objects.filter(
+            Q(folders__owner_id=self.request.user)
+            | Q(owner_files__owner_id=self.request.user),
+            Q(folders__id=media_id) | Q(owner_files__id=media_id),
+        )
+        if owner_media:
+            return self.get_response(
+                obj={"message": "User have access to this media"},
+                context={"request": self.request},
+            )
+
+        shared_media = FileShare.objects.filter(
+            Q(file_id=media_id) | Q(folder_id=media_id),
+            shared_with_id=self.request.user.id,
+        )
+        if not shared_media:
+            raise PermissionDeniedException(
+                message="You don't have access to this media file",
+                message_key="no_access",
+            )
+
+        return self.get_response(
+            obj={"message": "User have access to this media"},
+            context={"request": self.request},
+        )
 
 
 class FileShareController(BaseCRUDController):

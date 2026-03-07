@@ -106,4 +106,9 @@ urlpatterns = [
         views.BulkDownloadAPIView.as_view(),
         name="bulk-download",
     ),
+    path(
+        "media/access-checker/",
+        views.FileAccessCheckerAPIView.as_view(),
+        name="access-checker",
+    ),
 ]
