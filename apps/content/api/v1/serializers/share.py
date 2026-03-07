@@ -7,6 +7,10 @@ from apps.content.models import FileShare
 from apps.core.exceptions import ValidationError
 
 
+class FileAccessCheckerSerializer(serializers.Serializer):
+    media_id = serializers.UUIDField(required=True)
+
+
 class FileShareCreateSerializer(serializers.Serializer):
     phone_numbers = serializers.ListField(child=serializers.CharField())
     file_ids = serializers.ListField(

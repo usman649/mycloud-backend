@@ -2,12 +2,25 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from apps.content.api.v1.controllers.share import (
+    FileAccessCheckerController,
     FileShareController,
     SharedByMeUserFilesController,
     SharedUserFilesController,
     SharedWithMeController,
 )
 from apps.core.swagger import auto_schema
+
+
+class FileAccessCheckerAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={201: FileAccessCheckerController},
+        tags=["Share"],
+        operation_description="Checking share access",
+    )
+    def post(self, request, *args, **kwargs):
+        return FileAccessCheckerController(request=request).execute()
 
 
 class FileShareAPIView(APIView):
