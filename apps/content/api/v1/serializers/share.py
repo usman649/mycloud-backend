@@ -1,6 +1,8 @@
 from rest_framework import serializers
 
 from apps.authentication.api.v1.serializers.user import UserSerializer
+from apps.content.api.v1.serializers.files import FileSerializer
+from apps.content.api.v1.serializers.folder import FolderSerializer
 from apps.content.models import FileShare
 from apps.core.exceptions import ValidationError
 
@@ -42,9 +44,9 @@ class FileShareDeleteSerializer(serializers.Serializer):
 
 
 class FileShareSerializer(serializers.ModelSerializer):
-    shared_with = UserSerializer()
-    file_name = serializers.CharField(source="file.name", default=None)
-    folder_name = serializers.CharField(source="folder.name", default=None)
+    shared_with = UserSerializer(read_only=True)
+    file = FileSerializer(read_only=True)
+    folder = FolderSerializer(read_only=True)
 
     class Meta:
         model = FileShare
@@ -52,9 +54,7 @@ class FileShareSerializer(serializers.ModelSerializer):
             "id",
             "shared_with",
             "file",
-            "file_name",
             "folder",
-            "folder_name",
             "created_at",
         )
 
