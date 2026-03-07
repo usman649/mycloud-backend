@@ -10,8 +10,10 @@ from apps.core.controllers.controllers import BaseCRUDController
 
 
 class BulkDownloadController(BaseCRUDController):
+    serializer_class = BulkDownloadRequestSerializer
+
     def post(self, *args, **kwargs):
-        serializer = BulkDownloadRequestSerializer(data=self.request.data)
+        serializer = self.serializer_class(data=self.request.data)
         serializer.is_valid(raise_exception=True)
 
         file_ids = serializer.validated_data.get("file_ids", [])
