@@ -2,6 +2,7 @@ from django.contrib import admin
 
 from apps.authentication.models import User
 from apps.content.models import FavouriteFile, File, FileShare, Folder, PinnedFolder
+from apps.storage.models import UserStorage
 
 
 @admin.register(FileShare)
@@ -40,3 +41,10 @@ class PinnedFolderAdmin(admin.ModelAdmin):
     list_display = ("id", "user", "folder")
     list_filter = ("user", "folder")
     search_fields = ("user", "folder")
+
+
+@admin.register(UserStorage)
+class UserStorageAdmin(admin.ModelAdmin):
+    list_display = ("id", "user", "storage_limit", "used_storage")
+    list_filter = ("user",)
+    search_fields = ("user",)

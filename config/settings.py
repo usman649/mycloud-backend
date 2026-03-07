@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'apps.core',
     'apps.admin_panel',
     'apps.content',
+    'apps.storage',
 ]
 
 MIDDLEWARE = [

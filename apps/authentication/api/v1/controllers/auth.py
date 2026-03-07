@@ -27,6 +27,7 @@ from apps.core.exceptions import (
     ObjectNotFoundException,
     UserAlreadyExistsException,
 )
+from apps.storage.models import UserStorage
 
 
 class UserMeController(BaseCRUDController):
@@ -108,6 +109,8 @@ class OTPVerifyController(BaseController):
         user = User.objects.filter(id=user_id).first()
         user.verified = True
         user.save(update_fields=["verified"])
+
+        UserStorage.objects.create(user=user)
 
         refresh = RefreshToken.for_user(user)
         access_token = str(refresh.access_token)
