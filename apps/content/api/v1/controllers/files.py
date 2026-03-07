@@ -31,13 +31,23 @@ class TusWebhookController(BaseController):
         except Exception:
             return None
 
-    def _handle_pre_create(self, request, metadata):
+    def _handle_pre_create(self, request, metadata, upload):
         user = self._get_user_from_metadata(metadata)
 
         if not user:
             return self.get_response_object(
                 obj={"message": "Unauthorized"},
                 status_code=401,
+                context={"request": request},
+            )
+
+        size = int(upload.get("Size", 0))
+        storage = user.storage
+
+        if storage.used_storage + size > storage.storage_limit:
+            return self.get_response_object(
+                obj={"message": "Storage limit exceeded"},
+                status_code=400,
                 context={"request": request},
             )
 
@@ -55,7 +65,7 @@ class TusWebhookController(BaseController):
             defaults={
                 "name": metadata.get("filename", tus_id),
                 "mime_type": metadata.get("filetype", ""),
-                "size": upload.get("Size"),
+                "size": upload.get("Size", 0),
                 "upload_status": File.UploadStatus.PENDING,
                 "owner": user,
                 "folder_id": metadata.get("folder_id"),
@@ -79,6 +89,10 @@ class TusWebhookController(BaseController):
 
         if not file:
             return ObjectNotFoundException("File not found")
+
+        storage = file.owner.storage
+        storage.used_storage += file.size
+        storage.save()
 
         mime_type = file.mime_type
 
@@ -113,7 +127,7 @@ class TusWebhookController(BaseController):
         metadata = upload.get("MetaData", {})
 
         if hook_name == "pre-create":
-            return self._handle_pre_create(self.request, metadata)
+            return self._handle_pre_create(self.request, metadata, upload)
 
         elif hook_name == "post-create":
             return self._handle_post_create(tus_id, metadata, upload)
