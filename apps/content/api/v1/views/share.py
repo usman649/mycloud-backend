@@ -3,6 +3,7 @@ from rest_framework.views import APIView
 
 from apps.content.api.v1.controllers.share import (
     FileShareController,
+    SharedByMeUserFilesController,
     SharedUserFilesController,
     SharedWithMeController,
 )
@@ -35,6 +36,20 @@ class FileShareAPIView(APIView):
     )
     def delete(self, request, *args, **kwargs):
         return FileShareController(request=request).execute()
+
+
+class FileSharedByMeUserAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: SharedByMeUserFilesController},
+        tags=["Share"],
+        operation_description="View files/folders shared by me to specific user",
+    )
+    def get(self, request, user_id, folder_id=None, *args, **kwargs):
+        return SharedByMeUserFilesController(
+            request=request, user_id=user_id, folder_id=folder_id
+        ).execute()
 
 
 class SharedWithMeAPIView(APIView):

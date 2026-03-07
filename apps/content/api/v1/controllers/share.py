@@ -144,6 +144,77 @@ class SharedWithMeController(BaseCRUDController):
         )
 
 
+class SharedByMeUserFilesController(BaseCRUDController):
+    def __init__(self, request, user_id, folder_id=None):
+        super().__init__(request)
+        self.user_id = user_id
+        self.folder_id = folder_id
+
+    def get(self, *args, **kwargs):
+        shared_with = User.objects.filter(id=self.user_id).first()
+        if not shared_with:
+            raise ObjectNotFoundException(
+                message="User not found",
+                message_key="user_not_found",
+            )
+
+        has_access = FileShare.objects.filter(
+            owner=self.request.user, shared_with=shared_with
+        )
+
+        if not has_access:
+            raise PermissionDeniedException(
+                message="You don't have access to this user's files",
+                message_key="no_access",
+            )
+        if self.folder_id:
+            folder = Folder.objects.filter(
+                id=self.folder_id, owner=self.request.user
+            ).first()
+            if not folder:
+                raise ObjectNotFoundException(
+                    message="Folder not found",
+                    message_key="folder_not_found",
+                )
+
+            shared_folder_ids = FileShare.objects.filter(
+                owner=self.request.user, shared_with=shared_with, folder__isnull=False
+            ).values_list("folder_id", flat=True)
+
+            if folder.id not in shared_folder_ids:
+                raise PermissionDeniedException(
+                    message="You don't have access to this folder",
+                    message_key="no_folder_access",
+                )
+
+            return self.get_mixed_paginated_response(
+                folders=folder.children.all(),
+                files=folder.folder_files.all(),
+                folder_serializer_class=FolderSerializer,
+                file_serializer_class=FileSerializer,
+                context={"request": self.request},
+            )
+
+        shared_file_ids = FileShare.objects.filter(
+            owner=self.request.user, shared_with=shared_with, file__isnull=False
+        ).values_list("file_id", flat=True)
+
+        shared_folder_ids = FileShare.objects.filter(
+            owner=self.request.user, shared_with=shared_with, folder__isnull=False
+        ).values_list("folder_id", flat=True)
+
+        files = File.objects.filter(id__in=shared_file_ids)
+        folders = Folder.objects.filter(id__in=shared_folder_ids)
+
+        return self.get_mixed_paginated_response(
+            folders=folders,
+            files=files,
+            folder_serializer_class=FolderSerializer,
+            file_serializer_class=FileSerializer,
+            context={"request": self.request},
+        )
+
+
 class SharedUserFilesController(BaseCRUDController):
     def __init__(self, request, user_id, folder_id=None):
         super().__init__(request)

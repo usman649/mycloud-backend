@@ -62,9 +62,19 @@ urlpatterns = [
         name="recent-files",
     ),
     path(
-        "share/",
+        "shared-by-me/",
         views.FileShareAPIView.as_view(),
         name="file-share",
+    ),
+    path(
+        "shared-by-me/<int:user_id>/",
+        views.FileSharedByMeUserAPIView.as_view(),
+        name="shared-by-me-user-files",
+    ),
+    path(
+        "shared-by-me/<int:user_id>/folder/<uuid:folder_id>/",
+        view=views.FileSharedByMeUserAPIView.as_view(),
+        name="shared-by-me-folder",
     ),
     path(
         "shared-with-me/",
