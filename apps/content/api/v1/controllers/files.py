@@ -65,7 +65,7 @@ class TusWebhookController(BaseController):
             defaults={
                 "name": metadata.get("filename", tus_id),
                 "mime_type": metadata.get("filetype", ""),
-                "size": upload.get("Size"),
+                "size": upload.get("Size", 0),
                 "upload_status": File.UploadStatus.PENDING,
                 "owner": user,
                 "folder_id": metadata.get("folder_id"),

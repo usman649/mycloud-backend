@@ -1,5 +1,4 @@
 from django.db.models import Sum
-from django.db.models.functions import Coalesce
 
 from apps.content.models import File
 from apps.core.controllers.controllers import BaseController
@@ -31,7 +30,6 @@ class UserStorageUsedController(BaseController):
                 "percent_used": percent_used,
                 "remaining": storage.storage_limit - storage.used_storage,
             },
-            status_code=200,
             context={"request": self.request},
         )
 
@@ -45,23 +43,17 @@ class UserStorageUsageController(BaseController):
         if not storage:
             raise ObjectNotFoundException("Storage not found")
 
-        images_bytes = (
-            File.objects.filter(
-                owner=user,
-                upload_status=File.UploadStatus.COMPLETED,
-                mime_type__startswith="image",
-            ).aggregate(total=Coalesce(Sum("size"), 0))["total"]
-            or 0
-        )
+        images_bytes = File.objects.filter(
+            owner=user,
+            upload_status=File.UploadStatus.COMPLETED,
+            mime_type__startswith="image",
+        ).aggregate(total=Sum("size"))["total"]
 
-        videos_bytes = (
-            File.objects.filter(
-                owner=user,
-                upload_status=File.UploadStatus.COMPLETED,
-                mime_type__startswith="video",
-            ).aggregate(total=Coalesce(Sum("size"), 0))["total"]
-            or 0
-        )
+        videos_bytes = File.objects.filter(
+            owner=user,
+            upload_status=File.UploadStatus.COMPLETED,
+            mime_type__startswith="video",
+        ).aggregate(total=Sum("size"))["total"]
 
         obj = {
             "percent_used": storage.used_storage / storage.storage_limit * 100,
@@ -72,6 +64,5 @@ class UserStorageUsageController(BaseController):
 
         return self.get_response_object(
             obj=obj,
-            status_code=200,
             context={"request": self.request},
         )

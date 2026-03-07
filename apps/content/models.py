@@ -51,7 +51,7 @@ class File(CreatedUpdatedAbstractModel):
     upload_status = models.CharField(
         max_length=20, choices=UploadStatus.choices, default=UploadStatus.PENDING
     )
-    size = models.BigIntegerField(null=True, blank=True)
+    size = models.BigIntegerField(default=0)
     mime_type = models.CharField(max_length=255, blank=True, default="")
     minio_path = models.CharField(max_length=500, blank=True, default="")
     thumbnail_path = models.CharField(max_length=500, blank=True, default="")

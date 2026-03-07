@@ -287,12 +287,3 @@ class PinnedFolderLimitException(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
-
-class StorageLimitException(BaseAPIException):
-    status_code = status.HTTP_400_BAD_REQUEST
-    default_message = _("Storage limit exceeded")
-    default_message_key = "storage_limit_exceeded"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
