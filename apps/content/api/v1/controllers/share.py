@@ -199,6 +199,40 @@ class SharedWithMeController(BaseCRUDController):
         )
 
 
+class SharedByMeFoldersController(BaseController):
+    def __init__(self, request, folder_id):
+        super().__init__(request)
+        self.folder_id = folder_id
+
+    def _execute(self, *args, **kwargs):
+        folder = Folder.objects.filter(
+            id=self.folder_id, owner=self.request.user
+        ).first()
+        if not folder:
+            raise ObjectNotFoundException(
+                message="Folder not found",
+                message_key="folder_not_found",
+            )
+
+        shared_folder_ids = FileShare.objects.filter(
+            owner=self.request.user, folder__isnull=False
+        ).values_list("folder_id", flat=True)
+
+        if folder.id not in shared_folder_ids:
+            raise PermissionDeniedException(
+                message="You don't have access to this folder",
+                message_key="no_folder_access",
+            )
+
+        return self.get_mixed_paginated_response(
+            folders=folder.children.all(),
+            files=folder.folder_files.all(),
+            folder_serializer_class=FolderSerializer,
+            file_serializer_class=FileSerializer,
+            context={"request": self.request},
+        )
+
+
 class SharedByMeUserFilesController(BaseCRUDController):
     def __init__(self, request, user_id, folder_id=None):
         super().__init__(request)

@@ -5,6 +5,7 @@ from apps.content.api.v1.controllers.share import (
     FileAccessCheckerController,
     FileShareController,
     SharedByMeController,
+    SharedByMeFoldersController,
     SharedByMeUserFilesController,
     SharedUserFilesController,
     SharedWithMeController,
@@ -88,6 +89,20 @@ class SharedByMeAPIView(APIView):
     )
     def get(self, request, *args, **kwargs):
         return SharedByMeController(request=request).execute()
+
+
+class SharedByMeFoldersAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: SharedByMeFoldersController},
+        tags=["Share"],
+        operation_description="Shared by me folders",
+    )
+    def get(self, request, folder_id, *args, **kwargs):
+        return SharedByMeFoldersController(
+            request=request, folder_id=folder_id
+        ).execute()
 
 
 class SharedUserFilesAPIView(APIView):
