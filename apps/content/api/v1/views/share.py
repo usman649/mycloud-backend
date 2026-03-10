@@ -4,6 +4,7 @@ from rest_framework.views import APIView
 from apps.content.api.v1.controllers.share import (
     FileAccessCheckerController,
     FileShareController,
+    SharedByMeController,
     SharedByMeUserFilesController,
     SharedUserFilesController,
     SharedWithMeController,
@@ -75,6 +76,18 @@ class SharedWithMeAPIView(APIView):
     )
     def get(self, request, *args, **kwargs):
         return SharedWithMeController(request=request).execute()
+
+
+class SharedByMeAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: SharedByMeController},
+        tags=["Share"],
+        operation_description="List users to whom i share file",
+    )
+    def get(self, request, *args, **kwargs):
+        return SharedByMeController(request=request).execute()
 
 
 class SharedUserFilesAPIView(APIView):

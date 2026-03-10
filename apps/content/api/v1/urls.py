@@ -82,6 +82,11 @@ urlpatterns = [
         name="shared-with-me",
     ),
     path(
+        "shared-by-me/users/",
+        views.SharedByMeAPIView.as_view(),
+        name="shared-by-me",
+    ),
+    path(
         "shared-with-me/<int:user_id>/",
         views.SharedUserFilesAPIView.as_view(),
         name="shared-user-files",

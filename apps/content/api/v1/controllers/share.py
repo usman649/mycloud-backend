@@ -10,6 +10,7 @@ from apps.content.api.v1.serializers.share import (
     FileShareCreateSerializer,
     FileShareDeleteSerializer,
     FileShareSerializer,
+    SharedByMeUserSerializer,
     SharedWithMeUserSerializer,
 )
 from apps.content.models import File, FileShare, Folder
@@ -168,12 +169,29 @@ class FileShareController(BaseCRUDController):
         )
 
 
+class SharedByMeController(BaseCRUDController):
+    response_serializer_class = SharedByMeUserSerializer
+
+    def get(self, *args, **kwargs):
+        results = (
+            User.objects.filter(shared_with_me__owner=self.request.user)
+            .annotate(shared_count=Count("shared_with_me"))
+            .order_by("-shared_count")
+        )
+        return self.get_paginated_response(
+            results,
+            context={"request": self.request},
+        )
+
+
 class SharedWithMeController(BaseCRUDController):
     response_serializer_class = SharedWithMeUserSerializer
 
     def get(self, *args, **kwargs):
-        results = FileShare.objects.filter(shared_with=self.request.user).annotate(
-            shared_count=Count("id")
+        results = (
+            User.objects.filter(shared_by_me__shared_with=self.request.user)
+            .annotate(shared_count=Count("shared_by_me"))
+            .order_by("-shared_count")
         )
         return self.get_paginated_response(
             results,
