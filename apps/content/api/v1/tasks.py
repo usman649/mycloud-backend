@@ -177,7 +177,7 @@ def generate_video_thumbnail(self, file_id: int):
                 "ffmpeg",
                 "-y",
                 "-ss",
-                "00:00:03",
+                "00:00:01",
                 "-i",
                 video_url,
                 "-vframes",
