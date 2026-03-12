@@ -132,6 +132,39 @@ class FileShareController(BaseCRUDController):
         )
         return self.get_paginated_response(shares, context={"request": self.request})
 
+    def _delete_by_phone_media(self, shared_with_users, file_ids, folder_ids):
+        if file_ids:
+            FileShare.objects.filter(
+                owner=self.request.user,
+                shared_with__in=shared_with_users,
+                file_id__in=file_ids,
+            ).delete()
+
+        if folder_ids:
+            FileShare.objects.filter(
+                owner=self.request.user,
+                shared_with__in=shared_with_users,
+                folder_id__in=folder_ids,
+            ).delete()
+
+    def _delete_by_phone(self, shared_with_users):
+        FileShare.objects.filter(
+            owner=self.request.user, shared_with__in=shared_with_users
+        ).delete()
+
+    def _delete_by_media(self, file_ids, folder_ids):
+        if file_ids:
+            FileShare.objects.filter(
+                owner=self.request.user,
+                file_id__in=file_ids,
+            ).delete()
+
+        if folder_ids:
+            FileShare.objects.filter(
+                owner=self.request.user,
+                folder_id__in=folder_ids,
+            ).delete()
+
     def delete(self, *args, **kwargs):
         serializer = FileShareDeleteSerializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
@@ -149,19 +182,14 @@ class FileShareController(BaseCRUDController):
                 message_key="user_not_found",
             )
 
-        if file_ids:
-            FileShare.objects.filter(
-                owner=self.request.user,
-                shared_with__in=shared_with_users,
-                file_id__in=file_ids,
-            ).delete()
+        if not file_ids and not folder_ids:
+            self._delete_by_phone(shared_with_users)
 
-        if folder_ids:
-            FileShare.objects.filter(
-                owner=self.request.user,
-                shared_with__in=shared_with_users,
-                folder_id__in=folder_ids,
-            ).delete()
+        elif file_ids or folder_ids:
+            self._delete_by_phone_media(shared_with_users, file_ids, folder_ids)
+
+        if not phone_numbers and (file_ids or folder_ids):
+            self._delete_by_media(file_ids, folder_ids)
 
         return Response(
             data={"message": "Files and folders unshared successfully"},

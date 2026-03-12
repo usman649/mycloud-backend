@@ -30,21 +30,15 @@ class FileShareCreateSerializer(serializers.Serializer):
 
 
 class FileShareDeleteSerializer(serializers.Serializer):
-    phone_numbers = serializers.ListField(child=serializers.CharField())
+    phone_numbers = serializers.ListField(
+        child=serializers.CharField(), required=False, default=[]
+    )
     file_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, default=[]
     )
     folder_ids = serializers.ListField(
         child=serializers.UUIDField(), required=False, default=[]
     )
-
-    def validate(self, attrs):
-        if not attrs.get("file_ids") and not attrs.get("folder_ids"):
-            raise ValidationError(
-                message="At least one file_id or folder_id is required",
-                message_key="file_or_folder_required",
-            )
-        return attrs
 
 
 class FileShareSerializer(serializers.ModelSerializer):
