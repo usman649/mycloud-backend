@@ -1,4 +1,4 @@
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -11,6 +11,8 @@ from apps.content.api.v1.serializers.share import (
     FileShareDeleteSerializer,
     FileShareSerializer,
     SharedByMeUserSerializer,
+    SharedFileSerializer,
+    SharedFolderSerializer,
     SharedWithMeUserSerializer,
 )
 from apps.content.models import File, FileShare, Folder
@@ -127,10 +129,35 @@ class FileShareController(BaseCRUDController):
         )
 
     def get(self, *args, **kwargs):
-        shares = FileShare.objects.filter(owner=self.request.user).select_related(
-            "shared_with", "file", "folder"
+        owner_shares = FileShare.objects.filter(owner=self.request.user).select_related(
+            "shared_with"
         )
-        return self.get_paginated_response(shares, context={"request": self.request})
+
+        shared_files = (
+            File.objects.filter(shares__owner=self.request.user)
+            .select_related("owner")
+            .prefetch_related(
+                Prefetch("shares", queryset=owner_shares, to_attr="owner_shares")
+            )
+            .distinct()
+        )
+
+        shared_folders = (
+            Folder.objects.filter(shares__owner=self.request.user)
+            .select_related("owner")
+            .prefetch_related(
+                Prefetch("shares", queryset=owner_shares, to_attr="owner_shares")
+            )
+            .distinct()
+        )
+
+        return self.get_mixed_paginated_response(
+            folders=shared_folders,
+            files=shared_files,
+            folder_serializer_class=SharedFolderSerializer,
+            file_serializer_class=SharedFileSerializer,
+            context={"request": self.request},
+        )
 
     def _delete_by_phone_media(self, shared_with_users, file_ids, folder_ids):
         if file_ids:
