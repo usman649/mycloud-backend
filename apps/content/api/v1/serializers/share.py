@@ -7,6 +7,32 @@ from apps.content.models import FileShare
 from apps.core.exceptions import ValidationError
 
 
+class SharedFileSerializer(serializers.Serializer):
+    file = FileSerializer(source="*", read_only=True)
+    shared_users = serializers.SerializerMethodField()
+
+    def get_shared_users(self, obj):
+        if hasattr(obj, "owner_shares"):
+            shares = obj.owner_shares
+        else:
+            request = self.context.get("request")
+            shares = obj.shares.filter(owner=request.user).select_related("shared_with")
+        return UserSerializer([s.shared_with for s in shares], many=True).data
+
+
+class SharedFolderSerializer(serializers.Serializer):
+    folder = FolderSerializer(source="*", read_only=True)
+    shared_users = serializers.SerializerMethodField()
+
+    def get_shared_users(self, obj):
+        if hasattr(obj, "owner_shares"):
+            shares = obj.owner_shares
+        else:
+            request = self.context.get("request")
+            shares = obj.shares.filter(owner=request.user).select_related("shared_with")
+        return UserSerializer([s.shared_with for s in shares], many=True).data
+
+
 class FileAccessCheckerSerializer(serializers.Serializer):
     media_id = serializers.UUIDField(required=True)
 
