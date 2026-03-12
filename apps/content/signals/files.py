@@ -13,5 +13,9 @@ def delete_file_from_minio(sender, instance, **kwargs):
             minio_client.remove_object(
                 bucket_name=settings.MINIO_BUCKET, object_name=instance.minio_path
             )
+            minio_client.remove_object(
+                bucket_name=settings.MINIO_BUCKET,
+                object_name=f"{instance.minio_path}.info",
+            )
         except Exception:
             return
