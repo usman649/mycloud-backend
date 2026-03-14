@@ -282,8 +282,8 @@ class SharedByMeFoldersController(BaseController):
         return self.get_mixed_paginated_response(
             folders=folder.children.all(),
             files=folder.folder_files.all(),
-            folder_serializer_class=FolderSerializer,
-            file_serializer_class=FileSerializer,
+            folder_serializer_class=SharedFolderSerializer,
+            file_serializer_class=SharedFileSerializer,
             context={"request": self.request},
         )
 
