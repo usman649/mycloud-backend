@@ -69,7 +69,7 @@ class File(CreatedUpdatedAbstractModel):
     preview_path = models.CharField(max_length=500, blank=True, default="")
     preview_mime_type = models.CharField(max_length=255, blank=True, default="")
     preview_type = models.CharField(max_length=20, blank=True, default="") # image | hls
-    preview_meta = models.JSONField(default=dict, blank=True) # {"streaming_type": "hls", "qualities": ["360p", "480p", "720p"]}
+    preview_meta = models.JSONField(default=dict, blank=True)
 
     def __str__(self):
         return self.name
