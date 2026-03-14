@@ -119,3 +119,49 @@ class PinnedFolder(CreatedUpdatedAbstractModel):
 
     class Meta:
         unique_together = ("user", "folder")
+
+
+class ShareRequest(CreatedUpdatedAbstractModel):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    requester = models.ForeignKey(
+        "authentication.User",
+        on_delete=models.CASCADE,
+        related_name="share_requests_sent",
+    )
+
+    owner = models.ForeignKey(
+        "authentication.User",
+        on_delete=models.CASCADE,
+        related_name="share_requests_received",
+    )
+
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING
+    )
+
+    message = models.TextField(blank=True, default="")
+
+    def __str__(self):
+        return f"{self.requester.full_name}'s request to access files"
+
+
+class ShareRequestItem(models.Model):
+    request = models.ForeignKey(
+        ShareRequest, on_delete=models.CASCADE, related_name="items"
+    )
+
+    file = models.ForeignKey(
+        "content.File", on_delete=models.CASCADE, null=True, blank=True
+    )
+
+    folder = models.ForeignKey(
+        "content.Folder", on_delete=models.CASCADE, null=True, blank=True
+    )
+
+    def __str__(self):
+        item = self.file or self.folder
+        return f"{self.request} -> ({item})"

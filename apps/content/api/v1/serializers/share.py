@@ -3,7 +3,7 @@ from rest_framework import serializers
 from apps.authentication.api.v1.serializers.user import UserSerializer
 from apps.content.api.v1.serializers.files import FileSerializer
 from apps.content.api.v1.serializers.folder import FolderSerializer
-from apps.content.models import FileShare
+from apps.content.models import FileShare, ShareRequest
 from apps.core.exceptions import ValidationError
 
 
@@ -91,3 +91,22 @@ class SharedWithMeUserSerializer(serializers.Serializer):
 class SharedByMeUserSerializer(serializers.Serializer):
     shared_with = UserSerializer(source="*", read_only=True)
     shared_count = serializers.IntegerField()
+
+
+class ShareRequestListSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    requester = UserSerializer(read_only=True)
+    owner = UserSerializer(read_only=True)
+    status = serializers.CharField()
+    message = serializers.CharField()
+
+
+class ShareRequestCreateSerializer(serializers.Serializer):
+    files = serializers.ListField(child=serializers.UUIDField(), required=False)
+    folders = serializers.ListField(child=serializers.UUIDField(), required=False)
+
+
+class ShareRequestUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ShareRequest
+        fields = ("id", "status")

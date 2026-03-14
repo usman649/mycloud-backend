@@ -9,7 +9,11 @@ from apps.content.api.v1.controllers.share import (
     SharedByMeUserFilesController,
     SharedUserFilesController,
     SharedWithMeController,
+    ShareRequestCreateListController,
+    ShareRequestUpdateController,
 )
+from apps.content.models import ShareRequest
+from apps.core.core import APIViewObject
 from apps.core.swagger import auto_schema
 
 
@@ -116,4 +120,40 @@ class SharedUserFilesAPIView(APIView):
     def get(self, request, user_id, folder_id=None, *args, **kwargs):
         return SharedUserFilesController(
             request=request, user_id=user_id, folder_id=folder_id
+        ).execute()
+
+
+class ShareRequestCreateListAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: ShareRequestCreateListController},
+        tags=["ShareRequest"],
+        operation_description="Share request is sent process",
+    )
+    def post(self, request, *args, **kwargs):
+        return ShareRequestCreateListController(request=request).execute()
+
+    @auto_schema(
+        controller_map={200: ShareRequestCreateListController},
+        tags=["ShareRequest"],
+        operation_description="Share request's list",
+    )
+    def get(self, request, *args, **kwargs):
+        return ShareRequestCreateListController(request=request).execute()
+
+
+class ShareRequestUpdateAPIView(APIViewObject):
+    permission_classes = [IsAuthenticated]
+    model = ShareRequest
+    lookup_field = "id"
+
+    @auto_schema(
+        controller_map={200: ShareRequestUpdateController},
+        tags=["ShareRequest"],
+        operation_description="Share request's status update",
+    )
+    def patch(self, request, *args, **kwargs):
+        return ShareRequestUpdateController(
+            request=request, share_request=self.get_object()
         ).execute()

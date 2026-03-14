@@ -1,8 +1,10 @@
+from django.db import transaction
 from django.db.models import Count, Prefetch, Q
 from rest_framework import status
 from rest_framework.response import Response
 
 from apps.authentication.models import User
+from apps.content.api.v1.filters.share import ShareRequestFilter
 from apps.content.api.v1.serializers.files import FileSerializer
 from apps.content.api.v1.serializers.folder import FolderSerializer
 from apps.content.api.v1.serializers.share import (
@@ -14,8 +16,11 @@ from apps.content.api.v1.serializers.share import (
     SharedFileSerializer,
     SharedFolderSerializer,
     SharedWithMeUserSerializer,
+    ShareRequestCreateSerializer,
+    ShareRequestListSerializer,
+    ShareRequestUpdateSerializer,
 )
-from apps.content.models import File, FileShare, Folder
+from apps.content.models import File, FileShare, Folder, ShareRequest, ShareRequestItem
 from apps.core.controllers import BaseController, BaseCRUDController
 from apps.core.exceptions import (
     ObjectNotFoundException,
@@ -425,4 +430,82 @@ class SharedUserFilesController(BaseCRUDController):
             folder_serializer_class=FolderSerializer,
             file_serializer_class=FileSerializer,
             context={"request": self.request},
+        )
+
+
+class ShareRequestCreateListController(BaseCRUDController):
+    response_serializer_class = ShareRequestListSerializer
+    serializer_class = ShareRequestCreateSerializer
+
+    @transaction.atomic
+    def post(self, *args, **kwargs):
+        serializer = self.serializer_class(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+
+        files = serializer.validated_data.get("files", [])
+        folders = serializer.validated_data.get("folders", [])
+
+        owner = None
+
+        if files:
+            owner = File.objects.get(id=files[0]).owner
+        elif folders:
+            owner = Folder.objects.get(id=folders[0]).owner
+
+        share_request = ShareRequest.objects.create(
+            requester=self.request.user,
+            owner=owner,
+            message=f"{self.request.user} is asking permission to access files",
+        )
+
+        for file in files:
+            ShareRequestItem.objects.create(request=share_request, file_id=file)
+
+        for folder in folders:
+            ShareRequestItem.objects.create(request=share_request, folder_id=folder)
+
+        return self.get_response_object(
+            share_request, context={"request": self.request}
+        )
+
+    def get(self, *args, **kwargs):
+        share_requests = ShareRequest.objects.filter(owner=self.request.user)
+        share_requests = ShareRequestFilter(
+            self.request.query_params,
+            queryset=share_requests,
+        ).qs
+        return self.get_paginated_response(
+            share_requests, context={"request": self.request}
+        )
+
+
+class ShareRequestUpdateController(BaseController):
+    response_serializer_class = ShareRequestListSerializer
+    serializer_class = ShareRequestUpdateSerializer
+
+    def __init__(self, request, share_request):
+        super().__init__(request)
+        self.share_request = share_request
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(
+            data=self.request.data,
+            instance=self.share_request,
+            partial=True,
+            context={"request": self.request},
+        )
+        serializer.is_valid(raise_exception=True)
+        share_request = serializer.save()
+
+        if share_request.status == "approved":
+            for item in share_request.items.all():
+                FileShare.objects.get_or_create(
+                    owner=share_request.owner,
+                    shared_with=share_request.requester,
+                    file=item.file,
+                    folder=item.folder,
+                )
+
+        return self.get_response_object(
+            share_request, context={"request": self.request}
         )
