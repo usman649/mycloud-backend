@@ -1,7 +1,5 @@
 import uuid
-
 from django.db import models
-
 from apps.abstraction.base_model import CreatedUpdatedAbstractModel
 
 
@@ -35,6 +33,13 @@ class File(CreatedUpdatedAbstractModel):
         COMPLETED = "completed", "Completed"
         FAILED = "failed", "Failed"
 
+    class PreviewStatus(models.TextChoices):
+        NOT_REQUIRED = "not_required", "Not Required"
+        PENDING = "pending", "Pending"
+        PROCESSING = "processing", "Processing"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=255)
     owner = models.ForeignKey(
@@ -56,9 +61,19 @@ class File(CreatedUpdatedAbstractModel):
     minio_path = models.CharField(max_length=500, blank=True, default="")
     thumbnail_path = models.CharField(max_length=500, blank=True, default="")
 
+    preview_status = models.CharField(
+        max_length=20,
+        choices=PreviewStatus.choices,
+        default=PreviewStatus.NOT_REQUIRED,
+    )
+    preview_path = models.CharField(max_length=500, blank=True, default="")
+    preview_mime_type = models.CharField(max_length=255, blank=True, default="")
+    preview_type = models.CharField(max_length=20, blank=True, default="") # image | hls
+    preview_meta = models.JSONField(default=dict, blank=True) # {"streaming_type": "hls", "qualities": ["360p", "480p", "720p"]}
+
     def __str__(self):
         return self.name
-
+    
 
 class FavouriteFile(CreatedUpdatedAbstractModel):
     user = models.ForeignKey(

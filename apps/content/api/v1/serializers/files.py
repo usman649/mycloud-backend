@@ -26,11 +26,15 @@ class FileSerializer(serializers.ModelSerializer):
             "created_at",
             "is_favourite",
             "thumbnail_path",
+            "preview_status",
+            "preview_type",
+            "preview_meta",
         )
 
     def get_thumbnail_path(self, obj):
         if not obj.thumbnail_path:
             return None
+
         return minio_client.presigned_get_object(
             bucket_name=settings.MINIO_BUCKET,
             object_name=obj.thumbnail_path,
@@ -46,7 +50,10 @@ class FileDownloadSerializer(serializers.Serializer):
 
 
 class FilePreviewSerializer(serializers.Serializer):
-    url = serializers.CharField()
+    url = serializers.CharField(allow_null=True)
     name = serializers.CharField()
     mime_type = serializers.CharField()
     size = serializers.IntegerField()
+    preview_status = serializers.CharField()
+    preview_type = serializers.CharField(allow_blank=True)
+    preview_meta = serializers.JSONField(default=dict)
