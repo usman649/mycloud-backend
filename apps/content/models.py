@@ -14,6 +14,7 @@ class Folder(CreatedUpdatedAbstractModel):
     parent = models.ForeignKey(
         "self", on_delete=models.CASCADE, related_name="children", null=True, blank=True
     )
+    tree_path = models.TextField(blank=True, default="")
 
     def __str__(self):
         return self.name
@@ -27,6 +28,45 @@ class Folder(CreatedUpdatedAbstractModel):
             current = current.parent
 
         return list(reversed(breadcrumbs))
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+
+        if not is_new:
+            old_folder = Folder.objects.get(pk=self.pk)
+            old_path = old_folder.tree_path
+        else:
+            old_path = None
+
+        super().save(*args, **kwargs)
+
+        expected_path = f"/{self.id}/"
+        if self.parent_id:
+            if not self.parent.tree_path:
+                self.parent.save()
+            expected_path = f"{self.parent.tree_path}{self.id}/"
+
+        if self.tree_path != expected_path:
+            self.tree_path = expected_path
+            super().save(update_fields=["tree_path"])
+
+            if not is_new and old_path and old_path != expected_path:
+                self._update_descendant_paths(old_path, expected_path)
+
+    def _update_descendant_paths(self, old_path, new_path):
+        from django.db.models import CharField, F, Func, Value
+
+        Folder.objects.filter(tree_path__startswith=old_path).exclude(
+            id=self.id
+        ).update(
+            tree_path=Func(
+                F("tree_path"),
+                Value(old_path),
+                Value(new_path),
+                function="REPLACE",
+                output_field=CharField(),
+            )
+        )
 
 
 class File(CreatedUpdatedAbstractModel):
