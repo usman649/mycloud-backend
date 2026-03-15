@@ -1,8 +1,9 @@
-import contextlib
-import json
 import os
-import subprocess
+import json
+import logging
 import tempfile
+import contextlib
+import subprocess
 from datetime import timedelta
 
 from celery import shared_task
@@ -12,13 +13,14 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from apps.content.minio_service import minio_client
 from apps.content.models import File
 
+logger = logging.getLogger(__name__)
 
 THUMB_SIZE = (400, 400)
 THUMB_QUALITY = 75
 THUMB_CONTENT_TYPE = "image/jpeg"
 
 IMAGE_PREVIEW_MAX_SIZE = (2560, 2560)
-IMAGE_PREVIEW_QUALITY = 88
+IMAGE_PREVIEW_QUALITY = 85
 IMAGE_PREVIEW_CONTENT_TYPE = "image/webp"
 
 VIDEO_PREVIEW_MAX_HEIGHT = 1080
@@ -33,10 +35,21 @@ BROWSER_SUPPORTED_VIDEO_MIME_TYPES = {
 Image.MAX_IMAGE_PIXELS = 500_000_000
 
 
+def _get_file(file_id: str) -> File | None:
+    return File.objects.filter(id=file_id).first()
+
+
+def _is_image(file_obj: File) -> bool:
+    return (file_obj.mime_type or "").startswith("image/")
+
+
+def _is_video(file_obj: File) -> bool:
+    return (file_obj.mime_type or "").startswith("video/")
+
+
 def _build_thumbnail_path(file_obj: File) -> str:
-    if (file_obj.mime_type or "").startswith("video/"):
-        return f"thumbnails/videos/{file_obj.id}.jpg"
-    return f"thumbnails/images/{file_obj.id}.jpg"
+    prefix = "videos" if _is_video(file_obj) else "images"
+    return f"thumbnails/{prefix}/{file_obj.id}.jpg"
 
 
 def _build_image_preview_path(file_obj: File) -> str:
@@ -53,49 +66,65 @@ def _remove_file_safely(path: str | None) -> None:
             os.remove(path)
 
 
-def _upload_thumbnail_to_minio(file_obj: File, thumb_path: str) -> str:
-    thumbnail_minio_path = _build_thumbnail_path(file_obj)
+def _create_temp_file(suffix: str) -> str:
+    with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
+        return tmp.name
 
+
+def _download_from_minio(object_name: str, target_path: str) -> None:
+    minio_client.fget_object(
+        bucket_name=settings.MINIO_BUCKET,
+        object_name=object_name,
+        file_path=target_path,
+    )
+
+
+def _upload_file_to_minio(
+    *,
+    object_name: str,
+    file_path: str,
+    content_type: str,
+) -> None:
     minio_client.fput_object(
         bucket_name=settings.MINIO_BUCKET,
-        object_name=thumbnail_minio_path,
+        object_name=object_name,
+        file_path=file_path,
+        content_type=content_type,
+    )
+
+
+def _upload_thumbnail_to_minio(file_obj: File, thumb_path: str) -> str:
+    object_name = _build_thumbnail_path(file_obj)
+    _upload_file_to_minio(
+        object_name=object_name,
         file_path=thumb_path,
         content_type=THUMB_CONTENT_TYPE,
     )
-
-    return thumbnail_minio_path
+    return object_name
 
 
 def _upload_image_preview_to_minio(file_obj: File, preview_path: str) -> str:
-    preview_minio_path = _build_image_preview_path(file_obj)
-
-    minio_client.fput_object(
-        bucket_name=settings.MINIO_BUCKET,
-        object_name=preview_minio_path,
+    object_name = _build_image_preview_path(file_obj)
+    _upload_file_to_minio(
+        object_name=object_name,
         file_path=preview_path,
         content_type=IMAGE_PREVIEW_CONTENT_TYPE,
     )
-
-    return preview_minio_path
+    return object_name
 
 
 def _upload_video_preview_to_minio(file_obj: File, preview_path: str) -> str:
-    preview_minio_path = _build_video_preview_path(file_obj)
-
-    minio_client.fput_object(
-        bucket_name=settings.MINIO_BUCKET,
-        object_name=preview_minio_path,
+    object_name = _build_video_preview_path(file_obj)
+    _upload_file_to_minio(
+        object_name=object_name,
         file_path=preview_path,
         content_type=VIDEO_PREVIEW_MIME_TYPE,
     )
-
-    return preview_minio_path
+    return object_name
 
 
 def _update_thumbnail_path(file_id: str, thumbnail_minio_path: str) -> None:
-    File.objects.filter(id=file_id).update(
-        thumbnail_path=thumbnail_minio_path,
-    )
+    File.objects.filter(id=file_id).update(thumbnail_path=thumbnail_minio_path)
 
 
 def _set_preview_processing(file_id: str) -> None:
@@ -146,14 +175,12 @@ def _process_image_to_400x400_jpeg(source_path: str, output_path: str) -> None:
     with Image.open(source_path) as img:
         img = ImageOps.exif_transpose(img)
         img = _flatten_to_rgb(img)
-
         img = ImageOps.fit(
             img,
             THUMB_SIZE,
             method=Image.Resampling.LANCZOS,
             centering=(0.5, 0.5),
         )
-
         img.save(
             output_path,
             format="JPEG",
@@ -168,10 +195,7 @@ def _process_image_to_preview_webp(source_path: str, output_path: str) -> None:
         img = ImageOps.exif_transpose(img)
 
         if img.mode not in ("RGB", "RGBA"):
-            if "transparency" in img.info:
-                img = img.convert("RGBA")
-            else:
-                img = img.convert("RGB")
+            img = img.convert("RGBA" if "transparency" in img.info else "RGB")
 
         img.thumbnail(IMAGE_PREVIEW_MAX_SIZE, Image.Resampling.LANCZOS)
 
@@ -180,6 +204,7 @@ def _process_image_to_preview_webp(source_path: str, output_path: str) -> None:
             format="WEBP",
             quality=IMAGE_PREVIEW_QUALITY,
             method=6,
+            optimize=True,
         )
 
 
@@ -213,73 +238,100 @@ def _get_video_stream(probe: dict) -> dict | None:
     )
 
 
+def _get_video_dimensions(video_stream: dict) -> tuple[int, int]:
+    width = int(video_stream.get("width") or 0)
+    height = int(video_stream.get("height") or 0)
+    if not width or not height:
+        raise ValueError("Invalid source resolution")
+    return width, height
+
+
 def _get_video_preview_height(source_height: int) -> int:
     return min(source_height, VIDEO_PREVIEW_MAX_HEIGHT)
 
 
 def _build_video_scale_filter(target_height: int) -> str:
-    return f"scale=-2:{target_height}:force_original_aspect_ratio=decrease,format=yuv420p"
+    return (
+        f"scale=-2:{target_height}:force_original_aspect_ratio=decrease,"
+        "format=yuv420p"
+    )
+
+
+def _has_audio_stream(probe: dict) -> bool:
+    return any(stream.get("codec_type") == "audio" for stream in probe.get("streams", []))
 
 
 def _should_generate_video_preview(mime_type: str, source_height: int) -> bool:
-    if mime_type not in BROWSER_SUPPORTED_VIDEO_MIME_TYPES:
-        return True
+    return (
+        mime_type not in BROWSER_SUPPORTED_VIDEO_MIME_TYPES
+        or source_height > VIDEO_PREVIEW_MAX_HEIGHT
+    )
 
-    if source_height > VIDEO_PREVIEW_MAX_HEIGHT:
-        return True
 
-    return False
+def _build_ffmpeg_video_preview_command(
+    source_path: str,
+    preview_path: str,
+    scale_filter: str,
+    has_audio: bool,
+) -> list[str]:
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-i",
+        source_path,
+        "-movflags",
+        "+faststart",
+        "-vf",
+        scale_filter,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "30",
+        "-pix_fmt",
+        "yuv420p",
+    ]
+
+    if has_audio:
+        cmd.extend(["-c:a", "aac", "-b:a", "96k", "-ac", "2"])
+    else:
+        cmd.append("-an")
+
+    cmd.append(preview_path)
+    return cmd
+
+
+def _run_subprocess(cmd: list[str]) -> None:
+    subprocess.run(
+        cmd,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
 
 
 @shared_task(bind=True, max_retries=3)
 def generate_image_thumbnail(self, file_id: str):
-    file_obj = File.objects.filter(id=file_id).first()
-    if not file_obj:
+    file_obj = _get_file(file_id)
+    if not file_obj or not _is_image(file_obj) or not file_obj.minio_path:
         return
 
-    if not (file_obj.mime_type or "").startswith("image/"):
-        return
-
-    if not file_obj.minio_path:
-        return
-
-    source_path = None
-    thumb_path = None
+    source_path = _create_temp_file(".img")
+    thumb_path = _create_temp_file(".jpg")
 
     try:
-        with tempfile.NamedTemporaryFile(suffix=".img", delete=False) as tmp_source:
-            source_path = tmp_source.name
-
-        with tempfile.NamedTemporaryFile(suffix=".jpg", delete=False) as tmp_thumb:
-            thumb_path = tmp_thumb.name
-
-        minio_client.fget_object(
-            bucket_name=settings.MINIO_BUCKET,
-            object_name=file_obj.minio_path,
-            file_path=source_path,
-        )
-
-        _process_image_to_400x400_jpeg(
-            source_path=source_path,
-            output_path=thumb_path,
-        )
-
-        thumbnail_minio_path = _upload_thumbnail_to_minio(
-            file_obj=file_obj,
-            thumb_path=thumb_path,
-        )
-        _update_thumbnail_path(
-            file_id=file_id,
-            thumbnail_minio_path=thumbnail_minio_path,
-        )
-
-    except UnidentifiedImageError as e:
+        _download_from_minio(file_obj.minio_path, source_path)
+        _process_image_to_400x400_jpeg(source_path, thumb_path)
+        thumbnail_minio_path = _upload_thumbnail_to_minio(file_obj, thumb_path)
+        _update_thumbnail_path(file_id, thumbnail_minio_path)
+    except UnidentifiedImageError as exc:
         raise self.retry(
-            exc=Exception(f"Unsupported or broken image file: {e}"),
+            exc=Exception(f"Unsupported or broken image file: {exc}"),
             countdown=10,
-        ) from e
-    except Exception as e:
-        raise self.retry(exc=e, countdown=10) from e
+        ) from exc
+    except Exception as exc:
+        raise self.retry(exc=exc, countdown=10) from exc
     finally:
         _remove_file_safely(source_path)
         _remove_file_safely(thumb_path)
@@ -287,46 +339,23 @@ def generate_image_thumbnail(self, file_id: str):
 
 @shared_task(bind=True, max_retries=3)
 def generate_image_preview(self, file_id: str):
-    file_obj = File.objects.filter(id=file_id).first()
-    if not file_obj:
-        return
-
-    mime_type = file_obj.mime_type or ""
-    if not mime_type.startswith("image/"):
+    file_obj = _get_file(file_id)
+    if not file_obj or not _is_image(file_obj):
         return
 
     if not file_obj.minio_path:
         _set_preview_failed(file_id)
         return
 
-    source_path = None
-    preview_path = None
+    source_path = _create_temp_file(".img")
+    preview_path = _create_temp_file(".webp")
+
+    _set_preview_processing(file_id)
 
     try:
-        _set_preview_processing(file_id)
-
-        with tempfile.NamedTemporaryFile(suffix=".img", delete=False) as tmp_source:
-            source_path = tmp_source.name
-
-        with tempfile.NamedTemporaryFile(suffix=".webp", delete=False) as tmp_preview:
-            preview_path = tmp_preview.name
-
-        minio_client.fget_object(
-            bucket_name=settings.MINIO_BUCKET,
-            object_name=file_obj.minio_path,
-            file_path=source_path,
-        )
-
-        _process_image_to_preview_webp(
-            source_path=source_path,
-            output_path=preview_path,
-        )
-
-        preview_minio_path = _upload_image_preview_to_minio(
-            file_obj=file_obj,
-            preview_path=preview_path,
-        )
-
+        _download_from_minio(file_obj.minio_path, source_path)
+        _process_image_to_preview_webp(source_path, preview_path)
+        preview_minio_path = _upload_image_preview_to_minio(file_obj, preview_path)
         _set_preview_completed(
             file_id=file_id,
             preview_path=preview_minio_path,
@@ -337,16 +366,15 @@ def generate_image_preview(self, file_id: str):
                 "format": "webp",
             },
         )
-
-    except UnidentifiedImageError as e:
+    except UnidentifiedImageError as exc:
         _set_preview_failed(file_id)
         raise self.retry(
-            exc=Exception(f"Unsupported or broken image file: {e}"),
+            exc=Exception(f"Unsupported or broken image file: {exc}"),
             countdown=10,
-        ) from e
-    except Exception as e:
+        ) from exc
+    except Exception as exc:
         _set_preview_failed(file_id)
-        raise self.retry(exc=e, countdown=10) from e
+        raise self.retry(exc=exc, countdown=10) from exc
     finally:
         _remove_file_safely(source_path)
         _remove_file_safely(preview_path)
@@ -354,32 +382,20 @@ def generate_image_preview(self, file_id: str):
 
 @shared_task(bind=True, max_retries=3)
 def generate_video_thumbnail(self, file_id: str):
-    file_obj = File.objects.filter(id=file_id).first()
-    if not file_obj:
+    file_obj = _get_file(file_id)
+    if not file_obj or not _is_video(file_obj) or not file_obj.minio_path:
         return
 
-    if not file_obj.mime_type or not file_obj.mime_type.startswith("video/"):
-        return
-
-    if not file_obj.minio_path:
-        return
-
-    thumb_path = None
+    thumb_path = _create_temp_file(".jpg")
 
     try:
-        with tempfile.NamedTemporaryFile(
-            suffix=".jpg",
-            delete=False,
-        ) as tmp_thumb:
-            thumb_path = tmp_thumb.name
-
         video_url = minio_client.presigned_get_object(
             bucket_name=settings.MINIO_BUCKET,
             object_name=file_obj.minio_path,
             expires=timedelta(minutes=30),
         )
 
-        subprocess.run(
+        _run_subprocess(
             [
                 "ffmpeg",
                 "-y",
@@ -394,82 +410,53 @@ def generate_video_thumbnail(self, file_id: str):
                 "-q:v",
                 "4",
                 thumb_path,
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
+            ]
         )
 
-        thumbnail_minio_path = _upload_thumbnail_to_minio(
-            file_obj=file_obj,
-            thumb_path=thumb_path,
-        )
-        _update_thumbnail_path(
-            file_id=file_id,
-            thumbnail_minio_path=thumbnail_minio_path,
-        )
-
-    except subprocess.CalledProcessError as e:
-        error_message = e.stderr[:2000] if e.stderr else str(e)
+        thumbnail_minio_path = _upload_thumbnail_to_minio(file_obj, thumb_path)
+        _update_thumbnail_path(file_id, thumbnail_minio_path)
+    except subprocess.CalledProcessError as exc:
+        error_message = exc.stderr[:2000] if exc.stderr else str(exc)
         raise self.retry(
             exc=Exception(f"FFmpeg thumbnail generation failed: {error_message}"),
             countdown=10,
-        ) from e
-    except Exception as e:
-        raise self.retry(exc=e, countdown=10) from e
+        ) from exc
+    except Exception as exc:
+        raise self.retry(exc=exc, countdown=10) from exc
     finally:
         _remove_file_safely(thumb_path)
 
 
 @shared_task(bind=True, max_retries=2)
 def generate_video_preview_mp4(self, file_id: str):
-    file_obj = File.objects.filter(id=file_id).first()
-    if not file_obj:
-        return
-
-    mime_type = file_obj.mime_type or ""
-    if not mime_type.startswith("video/"):
+    file_obj = _get_file(file_id)
+    if not file_obj or not _is_video(file_obj):
         return
 
     if not file_obj.minio_path:
         _set_preview_failed(file_id)
         return
 
-    source_path = None
-    preview_path = None
+    source_path = _create_temp_file(".video")
+    preview_path = _create_temp_file(".mp4")
+
+    _set_preview_processing(file_id)
 
     try:
-        _set_preview_processing(file_id)
-
-        with tempfile.NamedTemporaryFile(suffix=".video", delete=False) as tmp_source:
-            source_path = tmp_source.name
-
-        minio_client.fget_object(
-            bucket_name=settings.MINIO_BUCKET,
-            object_name=file_obj.minio_path,
-            file_path=source_path,
-        )
+        _download_from_minio(file_obj.minio_path, source_path)
 
         probe = _probe_media(source_path)
         video_stream = _get_video_stream(probe)
-
         if not video_stream:
-            raise Exception("Video stream not found")
+            raise ValueError("Video stream not found")
 
-        source_width = int(video_stream.get("width") or 0)
-        source_height = int(video_stream.get("height") or 0)
+        source_width, source_height = _get_video_dimensions(video_stream)
 
-        if not source_width or not source_height:
-            raise Exception("Invalid source resolution")
-
-        if not _should_generate_video_preview(
-            mime_type=mime_type,
-            source_height=source_height,
-        ):
+        if not _should_generate_video_preview(file_obj.mime_type or "", source_height):
             _set_preview_completed(
                 file_id=file_id,
                 preview_path=file_obj.minio_path,
-                preview_mime_type=mime_type,
+                preview_mime_type=file_obj.mime_type,
                 preview_type="video",
                 preview_meta={
                     "source": "original",
@@ -479,64 +466,19 @@ def generate_video_preview_mp4(self, file_id: str):
             )
             return
 
-        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as tmp_preview:
-            preview_path = tmp_preview.name
-
         target_height = _get_video_preview_height(source_height)
         scale_filter = _build_video_scale_filter(target_height)
+        has_audio = _has_audio_stream(probe)
 
-        has_audio = any(
-            stream.get("codec_type") == "audio"
-            for stream in probe.get("streams", [])
-        )
-
-        cmd = [
-            "ffmpeg",
-            "-y",
-            "-i",
-            source_path,
-            "-movflags",
-            "+faststart",
-            "-vf",
-            scale_filter,
-            "-c:v",
-            "libx264",
-            "-preset",
-            "ultrafast",
-            "-crf",
-            "30",
-            "-pix_fmt",
-            "yuv420p",
-        ]
-
-        if has_audio:
-            cmd.extend(
-                [
-                    "-c:a",
-                    "aac",
-                    "-b:a",
-                    "96k",
-                    "-ac",
-                    "2",
-                ]
-            )
-        else:
-            cmd.append("-an")
-
-        cmd.append(preview_path)
-
-        subprocess.run(
-            cmd,
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-
-        preview_minio_path = _upload_video_preview_to_minio(
-            file_obj=file_obj,
+        cmd = _build_ffmpeg_video_preview_command(
+            source_path=source_path,
             preview_path=preview_path,
+            scale_filter=scale_filter,
+            has_audio=has_audio,
         )
+        _run_subprocess(cmd)
 
+        preview_minio_path = _upload_video_preview_to_minio(file_obj, preview_path)
         _set_preview_completed(
             file_id=file_id,
             preview_path=preview_minio_path,
@@ -550,19 +492,21 @@ def generate_video_preview_mp4(self, file_id: str):
                 "preview_height": target_height,
             },
         )
-
-    except subprocess.CalledProcessError as e:
+    except subprocess.CalledProcessError as exc:
         _set_preview_failed(file_id)
-        error_message = e.stderr[:4000] if e.stderr else str(e)
-        print("FFMPEG COMMAND:", " ".join(cmd))
-        print("FFMPEG STDERR:", error_message)
+        error_message = exc.stderr[:4000] if exc.stderr else str(exc)
+        logger.exception(
+            "FFmpeg MP4 preview generation failed for file_id=%s, error=%s",
+            file_id,
+            error_message,
+        )
         raise self.retry(
             exc=Exception(f"FFmpeg MP4 preview generation failed: {error_message}"),
             countdown=10,
-        ) from e
-    except Exception as e:
+        ) from exc
+    except Exception as exc:
         _set_preview_failed(file_id)
-        raise self.retry(exc=e, countdown=10) from e
+        raise self.retry(exc=exc, countdown=10) from exc
     finally:
         _remove_file_safely(source_path)
         _remove_file_safely(preview_path)
