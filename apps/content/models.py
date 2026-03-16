@@ -1,5 +1,6 @@
 import uuid
 from django.db import models
+from django.utils import timezone
 from apps.abstraction.base_model import CreatedUpdatedAbstractModel
 
 
@@ -100,6 +101,8 @@ class File(CreatedUpdatedAbstractModel):
     mime_type = models.CharField(max_length=255, blank=True, default="")
     minio_path = models.CharField(max_length=500, blank=True, default="")
     thumbnail_path = models.CharField(max_length=500, blank=True, default="")
+
+    captured_at = models.DateTimeField(default=timezone.now)
 
     preview_status = models.CharField(
         max_length=20,

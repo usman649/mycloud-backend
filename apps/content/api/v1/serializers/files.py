@@ -24,6 +24,7 @@ class FileSerializer(serializers.ModelSerializer):
             "minio_path",
             "upload_status",
             "created_at",
+            "captured_at",
             "is_favourite",
             "thumbnail_path",
             "preview_status",
@@ -47,6 +48,7 @@ class FileDownloadSerializer(serializers.Serializer):
     name = serializers.CharField()
     mime_type = serializers.CharField()
     size = serializers.IntegerField()
+    captured_at = serializers.DateTimeField()
 
 
 class FilePreviewSerializer(serializers.Serializer):
@@ -54,6 +56,7 @@ class FilePreviewSerializer(serializers.Serializer):
     name = serializers.CharField()
     mime_type = serializers.CharField()
     size = serializers.IntegerField()
+    captured_at = serializers.DateTimeField()
     preview_status = serializers.CharField()
     preview_type = serializers.CharField(allow_blank=True)
     preview_meta = serializers.JSONField(default=dict)

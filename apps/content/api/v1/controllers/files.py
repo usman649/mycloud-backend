@@ -10,6 +10,7 @@ from apps.content.api.v1.serializers.files import (
     FileSerializer,
 )
 from apps.content.api.v1.tasks import (
+    extract_media_captured_at,
     generate_image_preview,
     generate_image_thumbnail,
     generate_video_preview_mp4,
@@ -119,6 +120,7 @@ class TusWebhookController(BaseController):
                 preview_type="",
                 preview_meta={},
             )
+            extract_media_captured_at.delay(str(file.id))
             generate_video_thumbnail.delay(str(file.id))
             generate_video_preview_mp4.delay(str(file.id))
 
@@ -130,6 +132,7 @@ class TusWebhookController(BaseController):
                 preview_type="",
                 preview_meta={},
             )
+            extract_media_captured_at.delay(str(file.id))
             generate_image_thumbnail.delay(str(file.id))
             generate_image_preview.delay(str(file.id))
 
@@ -217,6 +220,7 @@ class FileDownloadController(BaseCRUDController):
                 "name": file.name,
                 "mime_type": file.mime_type,
                 "size": file.size,
+                "captured_at": file.captured_at,
             },
             status_code=200,
             context={"request": self.request},
@@ -264,6 +268,7 @@ class FilePreviewController(BaseCRUDController):
                     "name": file.name,
                     "mime_type": file.preview_mime_type or mime_type,
                     "size": file.size,
+                    "captured_at": file.captured_at,
                     "preview_status": file.preview_status,
                     "preview_type": file.preview_type,
                     "preview_meta": file.preview_meta,
@@ -279,6 +284,7 @@ class FilePreviewController(BaseCRUDController):
                     "name": file.name,
                     "mime_type": file.preview_mime_type or mime_type,
                     "size": file.size,
+                    "captured_at": file.captured_at,
                     "preview_status": file.preview_status,
                     "preview_type": file.preview_type,
                     "preview_meta": file.preview_meta,
@@ -299,6 +305,7 @@ class FilePreviewController(BaseCRUDController):
                 "name": file.name,
                 "mime_type": file.preview_mime_type or mime_type,
                 "size": file.size,
+                "captured_at": file.captured_at,
                 "preview_status": file.preview_status,
                 "preview_type": file.preview_type,
                 "preview_meta": file.preview_meta,
