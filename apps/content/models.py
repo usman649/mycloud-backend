@@ -28,7 +28,7 @@ class Folder(CreatedUpdatedAbstractModel):
         return list(reversed(breadcrumbs))
 
     def save(self, *args, **kwargs):
-        is_new = self.pk is None
+        is_new = self._state.adding
 
         if not is_new:
             old_folder = Folder.objects.get(pk=self.pk)
