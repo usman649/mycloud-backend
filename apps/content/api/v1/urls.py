@@ -116,4 +116,15 @@ urlpatterns = [
         views.SharedByMeFoldersAPIView.as_view(),
         name="shared-by-me",
     ),
+    path(
+        "info/",
+        views.InfoAPIView.as_view(),
+        name="info",
+    ),
+    path(
+        "selection-info/",
+        views.SelectionInfoAPIView.as_view(),
+        name="selection-info",
+    ),
+    
 ]

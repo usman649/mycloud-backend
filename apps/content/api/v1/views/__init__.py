@@ -4,3 +4,4 @@ from .files import *
 from .folder import *
 from .pinned_folders import *
 from .share import *
+from .info import *

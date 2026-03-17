@@ -60,3 +60,10 @@ class FilePreviewSerializer(serializers.Serializer):
     preview_status = serializers.CharField()
     preview_type = serializers.CharField(allow_blank=True)
     preview_meta = serializers.JSONField(default=dict)
+
+
+class FileInfoSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    size = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
+    captured_at = serializers.DateTimeField()

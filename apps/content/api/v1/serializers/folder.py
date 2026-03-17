@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from apps.authentication.api.v1.serializers.user import UserSerializer
+from apps.content.api.v1.serializers.files import FileInfoSerializer
 from apps.content.models import Folder
 
 
@@ -59,3 +60,11 @@ class FolderFileRenameSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     type = serializers.CharField()
     name = serializers.CharField()
+
+
+class FolderInfoSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    total_size = serializers.IntegerField()
+    file_count = serializers.IntegerField()
+    folder_count = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
