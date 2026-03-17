@@ -37,10 +37,6 @@ class SharedFolderSerializer(serializers.Serializer):
         return UserSerializer([s.shared_with for s in shares], many=True).data
 
 
-class FileAccessCheckerSerializer(serializers.Serializer):
-    media_id = serializers.UUIDField(required=True)
-
-
 class FileShareCreateSerializer(serializers.Serializer):
     phone_numbers = serializers.ListField(child=serializers.CharField())
     file_ids = serializers.ListField(

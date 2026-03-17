@@ -9,7 +9,13 @@ from apps.content.api.v1.serializers.files import (
     FilePreviewSerializer,
     FileSerializer,
 )
-from apps.content.api.v1.tasks import generate_image_thumbnail, generate_video_thumbnail
+from apps.content.api.v1.tasks import (
+    extract_media_captured_at,
+    generate_image_preview,
+    generate_image_thumbnail,
+    generate_video_preview_mp4,
+    generate_video_thumbnail,
+)
 from apps.content.minio_service import minio_client
 from apps.content.models import File
 from apps.core.controllers import BaseController, BaseCRUDController
@@ -81,6 +87,16 @@ class TusWebhookController(BaseController):
         storage = upload.get("Storage", {})
         minio_path = storage.get("Key")
 
+        if not minio_path:
+            File.objects.filter(tus_id=tus_id).update(
+                upload_status=File.UploadStatus.FAILED,
+            )
+            return self.get_response_object(
+                obj={"message": "Upload completed but storage key is missing."},
+                status_code=400,
+                context={"request": self.request},
+            )
+
         File.objects.filter(tus_id=tus_id).update(
             upload_status=File.UploadStatus.COMPLETED,
             minio_path=minio_path,
@@ -90,22 +106,51 @@ class TusWebhookController(BaseController):
         if not file:
             return ObjectNotFoundException("File not found")
 
-        storage = file.owner.storage
-        storage.used_storage += file.size
-        storage.save()
+        storage_obj = file.owner.storage
+        storage_obj.used_storage += file.size
+        storage_obj.save()
 
-        mime_type = file.mime_type
+        mime_type = file.mime_type or ""
 
         if mime_type.startswith("video/"):
+            File.objects.filter(id=file.id).update(
+                preview_status=File.PreviewStatus.PENDING,
+                preview_path="",
+                preview_mime_type="",
+                preview_type="",
+                preview_meta={},
+            )
+            extract_media_captured_at.delay(str(file.id))
             generate_video_thumbnail.delay(str(file.id))
+            generate_video_preview_mp4.delay(str(file.id))
+
         elif mime_type.startswith("image/"):
+            File.objects.filter(id=file.id).update(
+                preview_status=File.PreviewStatus.PENDING,
+                preview_path="",
+                preview_mime_type="",
+                preview_type="",
+                preview_meta={},
+            )
+            extract_media_captured_at.delay(str(file.id))
             generate_image_thumbnail.delay(str(file.id))
+            generate_image_preview.delay(str(file.id))
+
+        else:
+            File.objects.filter(id=file.id).update(
+                preview_status=File.PreviewStatus.NOT_REQUIRED,
+                preview_path="",
+                preview_mime_type="",
+                preview_type="",
+                preview_meta={},
+            )
 
         return self.get_response_object(
             obj={"message": "File upload completed."},
             status_code=200,
             context={"request": self.request},
         )
+
 
     def _handle_post_terminate(self, tus_id):
         File.objects.filter(tus_id=tus_id).update(
@@ -175,6 +220,7 @@ class FileDownloadController(BaseCRUDController):
                 "name": file.name,
                 "mime_type": file.mime_type,
                 "size": file.size,
+                "captured_at": file.captured_at,
             },
             status_code=200,
             context={"request": self.request},
@@ -207,9 +253,49 @@ class FilePreviewController(BaseCRUDController):
         if file.upload_status != File.UploadStatus.COMPLETED:
             raise ObjectNotFoundException("File upload is not completed yet")
 
+        mime_type = file.mime_type or ""
+
+        if not (mime_type.startswith("image/") or mime_type.startswith("video/")):
+            raise ObjectNotFoundException("Preview is not supported for this file")
+
+        if file.preview_status in [
+            File.PreviewStatus.PENDING,
+            File.PreviewStatus.PROCESSING,
+        ]:
+            return self.get_response_object(
+                obj={
+                    "url": None,
+                    "name": file.name,
+                    "mime_type": file.preview_mime_type or mime_type,
+                    "size": file.size,
+                    "captured_at": file.captured_at,
+                    "preview_status": file.preview_status,
+                    "preview_type": file.preview_type,
+                    "preview_meta": file.preview_meta,
+                },
+                status_code=202,
+                context={"request": self.request},
+            )
+
+        if file.preview_status != File.PreviewStatus.COMPLETED or not file.preview_path:
+            return self.get_response_object(
+                obj={
+                    "url": None,
+                    "name": file.name,
+                    "mime_type": file.preview_mime_type or mime_type,
+                    "size": file.size,
+                    "captured_at": file.captured_at,
+                    "preview_status": file.preview_status,
+                    "preview_type": file.preview_type,
+                    "preview_meta": file.preview_meta,
+                },
+                status_code=422,
+                context={"request": self.request},
+            )
+
         url = minio_client.presigned_get_object(
             bucket_name=settings.MINIO_BUCKET,
-            object_name=file.minio_path,
+            object_name=file.preview_path,
             expires=timedelta(hours=1),
         )
 
@@ -217,8 +303,12 @@ class FilePreviewController(BaseCRUDController):
             obj={
                 "url": url,
                 "name": file.name,
-                "mime_type": file.mime_type,
+                "mime_type": file.preview_mime_type or mime_type,
                 "size": file.size,
+                "captured_at": file.captured_at,
+                "preview_status": file.preview_status,
+                "preview_type": file.preview_type,
+                "preview_meta": file.preview_meta,
             },
             status_code=200,
             context={"request": self.request},

@@ -112,11 +112,6 @@ urlpatterns = [
         name="bulk-download",
     ),
     path(
-        "media/access-checker/",
-        views.FileAccessCheckerAPIView.as_view(),
-        name="access-checker",
-    ),
-    path(
         "shared-by-me/<uuid:folder_id>/",
         views.SharedByMeFoldersAPIView.as_view(),
         name="shared-by-me",

@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, Prefetch
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -8,7 +8,6 @@ from apps.content.api.v1.filters.share import ShareRequestFilter
 from apps.content.api.v1.serializers.files import FileSerializer
 from apps.content.api.v1.serializers.folder import FolderSerializer
 from apps.content.api.v1.serializers.share import (
-    FileAccessCheckerSerializer,
     FileShareCreateSerializer,
     FileShareDeleteSerializer,
     FileShareSerializer,
@@ -30,42 +29,6 @@ from apps.core.exceptions import (
     PermissionDeniedException,
     ValidationError,
 )
-
-
-class FileAccessCheckerController(BaseController):
-    serializer_class = FileAccessCheckerSerializer
-
-    def _execute(self, *args, **kwargs):
-        serializer = self.serializer_class(data=self.request.data)
-        serializer.is_valid(raise_exception=True)
-
-        media_id = serializer.validated_data.get("media_id")
-
-        owner_media = User.objects.filter(
-            Q(folders__owner_id=self.request.user)
-            | Q(owner_files__owner_id=self.request.user),
-            Q(folders__id=media_id) | Q(owner_files__id=media_id),
-        )
-        if owner_media:
-            return self.get_response(
-                obj={"message": "User have access to this media"},
-                context={"request": self.request},
-            )
-
-        shared_media = FileShare.objects.filter(
-            Q(file_id=media_id) | Q(folder_id=media_id),
-            shared_with_id=self.request.user.id,
-        )
-        if not shared_media:
-            raise PermissionDeniedException(
-                message="You don't have access to this media file",
-                message_key="no_access",
-            )
-
-        return self.get_response(
-            obj={"message": "User have access to this media"},
-            context={"request": self.request},
-        )
 
 
 class FileShareController(BaseCRUDController):
@@ -281,7 +244,9 @@ class SharedByMeFoldersController(BaseController):
             owner=self.request.user, folder__isnull=False
         ).values_list("folder_id", flat=True)
 
-        if folder.id not in shared_folder_ids:
+        has_folder_access = folder.has_ancestor_in(shared_folder_ids)
+
+        if not has_folder_access:
             raise PermissionDeniedException(
                 message="You don't have access to this folder",
                 message_key="no_folder_access",
@@ -290,8 +255,8 @@ class SharedByMeFoldersController(BaseController):
         return self.get_mixed_paginated_response(
             folders=folder.children.all(),
             files=folder.folder_files.all(),
-            folder_serializer_class=FolderSerializer,
-            file_serializer_class=FileSerializer,
+            folder_serializer_class=SharedFolderSerializer,
+            file_serializer_class=SharedFileSerializer,
             context={"request": self.request},
         )
 
@@ -333,7 +298,9 @@ class SharedByMeUserFilesController(BaseCRUDController):
                 owner=self.request.user, shared_with=shared_with, folder__isnull=False
             ).values_list("folder_id", flat=True)
 
-            if folder.id not in shared_folder_ids:
+            has_folder_access = folder.has_ancestor_in(shared_folder_ids)
+
+            if not has_folder_access:
                 raise PermissionDeniedException(
                     message="You don't have access to this folder",
                     message_key="no_folder_access",
@@ -402,7 +369,9 @@ class SharedUserFilesController(BaseCRUDController):
                 owner=owner, shared_with=self.request.user, folder__isnull=False
             ).values_list("folder_id", flat=True)
 
-            if folder.id not in shared_folder_ids:
+            has_folder_access = folder.has_ancestor_in(shared_folder_ids)
+
+            if not has_folder_access:
                 raise PermissionDeniedException(
                     message="You don't have access to this folder",
                     message_key="no_folder_access",

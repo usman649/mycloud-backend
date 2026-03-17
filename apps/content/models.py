@@ -1,6 +1,7 @@
 import uuid
 
 from django.db import models
+from django.utils import timezone
 
 from apps.abstraction.base_model import CreatedUpdatedAbstractModel
 
@@ -14,6 +15,7 @@ class Folder(CreatedUpdatedAbstractModel):
     parent = models.ForeignKey(
         "self", on_delete=models.CASCADE, related_name="children", null=True, blank=True
     )
+    tree_path = models.TextField(blank=True, default="")
 
     def __str__(self):
         return self.name
@@ -28,10 +30,61 @@ class Folder(CreatedUpdatedAbstractModel):
 
         return list(reversed(breadcrumbs))
 
+    def has_ancestor_in(self, folder_ids):
+        ancestor_ids = set(self.tree_path.strip("/").split("/"))
+        folder_ids_set = {str(fid) for fid in folder_ids}
+        return bool(ancestor_ids & folder_ids_set)
+
+    def save(self, *args, **kwargs):
+        is_new = self._state.adding
+
+        if not is_new:
+            old_folder = Folder.objects.get(pk=self.pk)
+            old_path = old_folder.tree_path
+        else:
+            old_path = None
+
+        super().save(*args, **kwargs)
+
+        expected_path = f"/{self.id}/"
+        if self.parent_id:
+            if not self.parent.tree_path:
+                self.parent.save()
+            expected_path = f"{self.parent.tree_path}{self.id}/"
+
+        if self.tree_path != expected_path:
+            self.tree_path = expected_path
+            super().save(update_fields=["tree_path"])
+
+            if not is_new and old_path and old_path != expected_path:
+                self._update_descendant_paths(old_path, expected_path)
+
+    def _update_descendant_paths(self, old_path, new_path):
+        from django.db.models import CharField, F, Func, Value
+
+        Folder.objects.filter(tree_path__startswith=old_path).exclude(
+            id=self.id
+        ).update(
+            tree_path=Func(
+                F("tree_path"),
+                Value(old_path),
+                Value(new_path),
+                function="REPLACE",
+                output_field=CharField(),
+            )
+        )
+
 
 class File(CreatedUpdatedAbstractModel):
     class UploadStatus(models.TextChoices):
         PENDING = "pending", "Pending"
+        COMPLETED = "completed", "Completed"
+        FAILED = "failed", "Failed"
+
+    class PreviewStatus(models.TextChoices):
+        NOT_REQUIRED = "not_required", "Not Required"
+        PENDING = "pending", "Pending"
+        PROCESSING = "processing", "Processing"
         COMPLETED = "completed", "Completed"
         FAILED = "failed", "Failed"
 
@@ -55,6 +108,20 @@ class File(CreatedUpdatedAbstractModel):
     mime_type = models.CharField(max_length=255, blank=True, default="")
     minio_path = models.CharField(max_length=500, blank=True, default="")
     thumbnail_path = models.CharField(max_length=500, blank=True, default="")
+
+    captured_at = models.DateTimeField(default=timezone.now)
+
+    preview_status = models.CharField(
+        max_length=20,
+        choices=PreviewStatus.choices,
+        default=PreviewStatus.NOT_REQUIRED,
+    )
+    preview_path = models.CharField(max_length=500, blank=True, default="")
+    preview_mime_type = models.CharField(max_length=255, blank=True, default="")
+    preview_type = models.CharField(
+        max_length=20, blank=True, default=""
+    )  # image | hls
+    preview_meta = models.JSONField(default=dict, blank=True)
 
     def __str__(self):
         return self.name
