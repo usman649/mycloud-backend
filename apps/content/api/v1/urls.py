@@ -136,4 +136,15 @@ urlpatterns = [
         views.ShareRequestDetailAPIView.as_view(),
         name="share-request-detail",
     ),
+    path(
+        "info/",
+        views.InfoAPIView.as_view(),
+        name="info",
+    ),
+    path(
+        "selection-info/",
+        views.SelectionInfoAPIView.as_view(),
+        name="selection-info",
+    ),
+    
 ]

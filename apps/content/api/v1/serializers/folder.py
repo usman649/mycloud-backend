@@ -59,3 +59,11 @@ class FolderFileRenameSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     type = serializers.CharField()
     name = serializers.CharField()
+
+
+class FolderInfoSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    total_size = serializers.IntegerField()
+    file_count = serializers.IntegerField()
+    folder_count = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
