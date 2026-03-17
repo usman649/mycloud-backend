@@ -4,11 +4,11 @@ import logging
 import tempfile
 import contextlib
 import subprocess
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from celery import shared_task
 from django.conf import settings
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError, ExifTags
 
 from apps.content.minio_service import minio_client
 from apps.content.models import File
@@ -26,6 +26,8 @@ IMAGE_PREVIEW_CONTENT_TYPE = "image/webp"
 VIDEO_PREVIEW_MAX_HEIGHT = 1080
 VIDEO_PREVIEW_MIME_TYPE = "video/mp4"
 
+EXIF_TAGS = {v: k for k, v in ExifTags.TAGS.items()}
+
 BROWSER_SUPPORTED_VIDEO_MIME_TYPES = {
     "video/mp4",
     "video/webm",
@@ -35,6 +37,70 @@ BROWSER_SUPPORTED_VIDEO_MIME_TYPES = {
 Image.MAX_IMAGE_PIXELS = 500_000_000
 
 
+### HELPER FUNCTIONS
+
+# Captured_at
+def _parse_exif_datetime(value: str):
+    if not value:
+        return None
+
+    try:
+        dt = datetime.strptime(value, "%Y:%m:%d %H:%M:%S")
+        return dt.replace(tzinfo=dt_timezone.utc)
+    except Exception:
+        return None
+
+
+def _parse_iso_datetime(value: str):
+    if not value:
+        return None
+
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except Exception:
+        return None
+
+
+def _extract_image_captured_at(source_path: str):
+    with Image.open(source_path) as img:
+        exif = img.getexif()
+        if not exif:
+            return None
+
+        for field_name in ("DateTimeOriginal", "DateTimeDigitized", "DateTime"):
+            tag_id = EXIF_TAGS.get(field_name)
+            if not tag_id:
+                continue
+
+            value = exif.get(tag_id)
+            captured_at = _parse_exif_datetime(value)
+            if captured_at:
+                return captured_at
+
+    return None
+
+
+def _extract_video_captured_at_from_probe(probe: dict):
+    format_tags = probe.get("format", {}).get("tags", {})
+    captured_at = _parse_iso_datetime(format_tags.get("creation_time"))
+    if captured_at:
+        return captured_at
+
+    for stream in probe.get("streams", []):
+        stream_tags = stream.get("tags", {})
+        captured_at = _parse_iso_datetime(stream_tags.get("creation_time"))
+        if captured_at:
+            return captured_at
+
+    return None
+
+
+def _update_captured_at(file_id: str, captured_at) -> None:
+    if captured_at:
+        File.objects.filter(id=file_id).update(captured_at=captured_at)
+
+
+# Thumbnail and preview 
 def _get_file(file_id: str) -> File | None:
     return File.objects.filter(id=file_id).first()
 
@@ -311,6 +377,8 @@ def _run_subprocess(cmd: list[str]) -> None:
     )
 
 
+### TASKS
+
 @shared_task(bind=True, max_retries=3)
 def generate_image_thumbnail(self, file_id: str):
     file_obj = _get_file(file_id)
@@ -510,3 +578,40 @@ def generate_video_preview_mp4(self, file_id: str):
     finally:
         _remove_file_safely(source_path)
         _remove_file_safely(preview_path)
+
+
+@shared_task(bind=True, max_retries=2)
+def extract_media_captured_at(self, file_id: str):
+    file_obj = _get_file(file_id)
+    if not file_obj:
+        return
+
+    if not (_is_image(file_obj) or _is_video(file_obj)):
+        return
+
+    if not file_obj.minio_path:
+        return
+
+    suffix = ".img" if _is_image(file_obj) else ".video"
+    source_path = _create_temp_file(suffix)
+
+    try:
+        _download_from_minio(file_obj.minio_path, source_path)
+
+        if _is_image(file_obj):
+            captured_at = _extract_image_captured_at(source_path)
+        else:
+            probe = _probe_media(source_path)
+            captured_at = _extract_video_captured_at_from_probe(probe)
+
+        _update_captured_at(file_id, captured_at)
+
+    except Exception as exc:
+        logger.exception(
+            "Failed to extract captured_at for file_id=%s: %s",
+            file_id,
+            exc,
+        )
+        raise self.retry(exc=exc, countdown=10) from exc
+    finally:
+        _remove_file_safely(source_path)
