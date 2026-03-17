@@ -236,7 +236,9 @@ class SharedByMeFoldersController(BaseController):
             owner=self.request.user, folder__isnull=False
         ).values_list("folder_id", flat=True)
 
-        if folder.id not in shared_folder_ids:
+        has_folder_access = folder.has_ancestor_in(shared_folder_ids)
+
+        if not has_folder_access:
             raise PermissionDeniedException(
                 message="You don't have access to this folder",
                 message_key="no_folder_access",
@@ -288,10 +290,7 @@ class SharedByMeUserFilesController(BaseCRUDController):
                 owner=self.request.user, shared_with=shared_with, folder__isnull=False
             ).values_list("folder_id", flat=True)
 
-            ancestor_ids = [id for id in folder.tree_path.split("/") if id]
-            has_folder_access = any(
-                str(aid) in map(str, shared_folder_ids) for aid in ancestor_ids
-            )
+            has_folder_access = folder.has_ancestor_in(shared_folder_ids)
 
             if not has_folder_access:
                 raise PermissionDeniedException(
@@ -362,10 +361,7 @@ class SharedUserFilesController(BaseCRUDController):
                 owner=owner, shared_with=self.request.user, folder__isnull=False
             ).values_list("folder_id", flat=True)
 
-            ancestor_ids = [id for id in folder.tree_path.split("/") if id]
-            has_folder_access = any(
-                str(aid) in map(str, shared_folder_ids) for aid in ancestor_ids
-            )
+            has_folder_access = folder.has_ancestor_in(shared_folder_ids)
 
             if not has_folder_access:
                 raise PermissionDeniedException(

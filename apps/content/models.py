@@ -1,6 +1,8 @@
 import uuid
+
 from django.db import models
 from django.utils import timezone
+
 from apps.abstraction.base_model import CreatedUpdatedAbstractModel
 
 
@@ -27,6 +29,11 @@ class Folder(CreatedUpdatedAbstractModel):
             current = current.parent
 
         return list(reversed(breadcrumbs))
+
+    def has_ancestor_in(self, folder_ids):
+        ancestor_ids = set(self.tree_path.strip("/").split("/"))
+        folder_ids_set = {str(fid) for fid in folder_ids}
+        return bool(ancestor_ids & folder_ids_set)
 
     def save(self, *args, **kwargs):
         is_new = self._state.adding
@@ -111,12 +118,14 @@ class File(CreatedUpdatedAbstractModel):
     )
     preview_path = models.CharField(max_length=500, blank=True, default="")
     preview_mime_type = models.CharField(max_length=255, blank=True, default="")
-    preview_type = models.CharField(max_length=20, blank=True, default="") # image | hls
+    preview_type = models.CharField(
+        max_length=20, blank=True, default=""
+    )  # image | hls
     preview_meta = models.JSONField(default=dict, blank=True)
 
     def __str__(self):
         return self.name
-    
+
 
 class FavouriteFile(CreatedUpdatedAbstractModel):
     user = models.ForeignKey(
