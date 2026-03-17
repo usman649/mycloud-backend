@@ -1,3 +1,4 @@
+from drf_yasg import openapi
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
@@ -127,6 +128,14 @@ class ShareRequestCreateListAPIView(APIView):
         controller_map={200: ShareRequestCreateListController},
         tags=["ShareRequest"],
         operation_description="Share request's list",
+        manual_parameters=[
+            openapi.Parameter(
+                name="name",
+                in_=openapi.IN_QUERY,
+                description="Filter share requests by name",
+                type=openapi.TYPE_STRING,
+            ),
+        ],
     )
     def get(self, request, *args, **kwargs):
         return ShareRequestCreateListController(request=request).execute()

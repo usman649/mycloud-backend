@@ -1,12 +1,11 @@
 import django_filters
 
+from apps.content.models import ShareRequest
+
 
 class ShareRequestFilter(django_filters.FilterSet):
-    pass
-    # status = django_filters.ChoiceFilter(
-    #     choices=ShareRequest.Status.choices,
-    # )
+    name = django_filters.CharFilter(lookup_expr="icontains")
 
-    # class Meta:
-    #     model = ShareRequest
-    #     fields = ("status",)
+    class Meta:
+        model = ShareRequest
+        fields = ("name",)
