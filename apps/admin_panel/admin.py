@@ -1,7 +1,16 @@
 from django.contrib import admin
 
 from apps.authentication.models import User
-from apps.content.models import FavouriteFile, File, FileShare, Folder, PinnedFolder
+from apps.content.models import (
+    FavouriteFile,
+    File,
+    FileShare,
+    Folder,
+    PinnedFolder,
+    ShareRequest,
+    ShareRequestItem,
+    ShareRequestPermission,
+)
 from apps.storage.models import UserStorage
 
 
@@ -48,3 +57,30 @@ class UserStorageAdmin(admin.ModelAdmin):
     list_display = ("id", "user", "storage_limit", "used_storage")
     list_filter = ("user",)
     search_fields = ("user",)
+
+
+class ShareRequestItemInline(admin.TabularInline):
+    model = ShareRequestItem
+    extra = 0
+    autocomplete_fields = ("file", "folder")
+
+
+class ShareRequestPermissionInline(admin.TabularInline):
+    model = ShareRequestPermission
+    extra = 0
+    autocomplete_fields = ("requester",)
+
+
+@admin.register(ShareRequest)
+class ShareRequestAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "owner",
+        "created_at",
+    )
+
+    search_fields = ("owner__full_name",)
+
+    list_filter = ("owner",)
+
+    inlines = [ShareRequestItemInline, ShareRequestPermissionInline]

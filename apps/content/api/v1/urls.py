@@ -116,4 +116,24 @@ urlpatterns = [
         views.SharedByMeFoldersAPIView.as_view(),
         name="shared-by-me",
     ),
+    path(
+        "share-request/",
+        views.ShareRequestCreateListAPIView.as_view(),
+        name="share-request-create-list",
+    ),
+    path(
+        "share-request-permission/<int:id>/",
+        views.ShareRequestPermissionUpdateAPIView.as_view(),
+        name="share-request-update",
+    ),
+    path(
+        "share-request-permission/",
+        views.ShareRequestPermissionCreateAPIView.as_view(),
+        name="share-request-permission-create",
+    ),
+    path(
+        "share-request/<int:id>/",
+        views.ShareRequestDetailAPIView.as_view(),
+        name="share-request-detail",
+    ),
 ]
