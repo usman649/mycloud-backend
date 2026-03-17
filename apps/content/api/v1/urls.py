@@ -127,8 +127,18 @@ urlpatterns = [
         name="share-request-create-list",
     ),
     path(
-        "share-request/<int:id>/",
-        views.ShareRequestUpdateAPIView.as_view(),
+        "share-request-permission/<int:id>/",
+        views.ShareRequestPermissionUpdateAPIView.as_view(),
         name="share-request-update",
+    ),
+    path(
+        "share-request-permission/",
+        views.ShareRequestPermissionCreateAPIView.as_view(),
+        name="share-request-permission-create",
+    ),
+    path(
+        "share-request/<int:id>/",
+        views.ShareRequestDetailAPIView.as_view(),
+        name="share-request-detail",
     ),
 ]

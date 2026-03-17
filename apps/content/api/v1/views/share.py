@@ -10,9 +10,11 @@ from apps.content.api.v1.controllers.share import (
     SharedUserFilesController,
     SharedWithMeController,
     ShareRequestCreateListController,
-    ShareRequestUpdateController,
+    ShareRequestDetailController,
+    ShareRequestPermissionCreateController,
+    ShareRequestPermissionUpdateController,
 )
-from apps.content.models import ShareRequest
+from apps.content.models import ShareRequest, ShareRequestPermission
 from apps.core.core import APIViewObject
 from apps.core.swagger import auto_schema
 
@@ -129,7 +131,7 @@ class ShareRequestCreateListAPIView(APIView):
     @auto_schema(
         controller_map={200: ShareRequestCreateListController},
         tags=["ShareRequest"],
-        operation_description="Share request is sent process",
+        operation_description="Share request create",
     )
     def post(self, request, *args, **kwargs):
         return ShareRequestCreateListController(request=request).execute()
@@ -143,17 +145,45 @@ class ShareRequestCreateListAPIView(APIView):
         return ShareRequestCreateListController(request=request).execute()
 
 
-class ShareRequestUpdateAPIView(APIViewObject):
+class ShareRequestPermissionUpdateAPIView(APIViewObject):
+    permission_classes = [IsAuthenticated]
+    model = ShareRequestPermission
+    lookup_field = "id"
+
+    @auto_schema(
+        controller_map={200: ShareRequestPermissionUpdateController},
+        tags=["ShareRequest"],
+        operation_description="Share request permission's status update",
+    )
+    def patch(self, request, *args, **kwargs):
+        return ShareRequestPermissionUpdateController(
+            request=request, share_request=self.get_object()
+        ).execute()
+
+
+class ShareRequestPermissionCreateAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: ShareRequestPermissionCreateController},
+        tags=["ShareRequest"],
+        operation_description="Share request permission create",
+    )
+    def post(self, request, *args, **kwargs):
+        return ShareRequestPermissionCreateController(request=request).execute()
+
+
+class ShareRequestDetailAPIView(APIViewObject):
     permission_classes = [IsAuthenticated]
     model = ShareRequest
     lookup_field = "id"
 
     @auto_schema(
-        controller_map={200: ShareRequestUpdateController},
+        controller_map={200: ShareRequestDetailController},
         tags=["ShareRequest"],
-        operation_description="Share request's status update",
+        operation_description="Share request detail",
     )
-    def patch(self, request, *args, **kwargs):
-        return ShareRequestUpdateController(
+    def get(self, request, *args, **kwargs):
+        return ShareRequestDetailController(
             request=request, share_request=self.get_object()
         ).execute()

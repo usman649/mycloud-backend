@@ -9,6 +9,7 @@ from apps.content.models import (
     PinnedFolder,
     ShareRequest,
     ShareRequestItem,
+    ShareRequestPermission,
 )
 from apps.storage.models import UserStorage
 
@@ -64,21 +65,22 @@ class ShareRequestItemInline(admin.TabularInline):
     autocomplete_fields = ("file", "folder")
 
 
+class ShareRequestPermissionInline(admin.TabularInline):
+    model = ShareRequestPermission
+    extra = 0
+    autocomplete_fields = ("requester",)
+
+
 @admin.register(ShareRequest)
 class ShareRequestAdmin(admin.ModelAdmin):
     list_display = (
         "id",
-        "requester",
         "owner",
-        "status",
         "created_at",
     )
 
-    search_fields = (
-        "requester__full_name",
-        "owner__full_name",
-    )
+    search_fields = ("owner__full_name",)
 
-    list_filter = ("status", "requester", "owner")
+    list_filter = ("owner",)
 
-    inlines = [ShareRequestItemInline]
+    inlines = [ShareRequestItemInline, ShareRequestPermissionInline]

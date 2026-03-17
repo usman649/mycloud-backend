@@ -287,3 +287,12 @@ class PinnedFolderLimitException(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+
+class PermissionAlreadyRequested(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Permission already requested"
+    default_message_key = "permission_already_requested"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)

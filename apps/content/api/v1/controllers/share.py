@@ -17,8 +17,11 @@ from apps.content.api.v1.serializers.share import (
     SharedFolderSerializer,
     SharedWithMeUserSerializer,
     ShareRequestCreateSerializer,
+    ShareRequestDetailSerializer,
     ShareRequestListSerializer,
-    ShareRequestUpdateSerializer,
+    ShareRequestPermissionCreateSerializer,
+    ShareRequestPermissionListSerializer,
+    ShareRequestPermissionUpdateSerializer,
 )
 from apps.content.models import File, FileShare, Folder, ShareRequest, ShareRequestItem
 from apps.core.controllers import BaseController, BaseCRUDController
@@ -442,6 +445,7 @@ class ShareRequestCreateListController(BaseCRUDController):
         serializer = self.serializer_class(data=self.request.data)
         serializer.is_valid(raise_exception=True)
 
+        name = serializer.validated_data.get("name", "Not given")
         files = serializer.validated_data.get("files", [])
         folders = serializer.validated_data.get("folders", [])
 
@@ -453,9 +457,8 @@ class ShareRequestCreateListController(BaseCRUDController):
             owner = Folder.objects.get(id=folders[0]).owner
 
         share_request = ShareRequest.objects.create(
-            requester=self.request.user,
+            name=name,
             owner=owner,
-            message=f"{self.request.user} is asking permission to access files",
         )
 
         for file in files:
@@ -479,9 +482,9 @@ class ShareRequestCreateListController(BaseCRUDController):
         )
 
 
-class ShareRequestUpdateController(BaseController):
-    response_serializer_class = ShareRequestListSerializer
-    serializer_class = ShareRequestUpdateSerializer
+class ShareRequestPermissionUpdateController(BaseController):
+    response_serializer_class = ShareRequestPermissionListSerializer
+    serializer_class = ShareRequestPermissionUpdateSerializer
 
     def __init__(self, request, share_request):
         super().__init__(request)
@@ -498,9 +501,9 @@ class ShareRequestUpdateController(BaseController):
         share_request = serializer.save()
 
         if share_request.status == "approved":
-            for item in share_request.items.all():
+            for item in share_request.request.items.all():
                 FileShare.objects.get_or_create(
-                    owner=share_request.owner,
+                    owner=share_request.request.owner,
                     shared_with=share_request.requester,
                     file=item.file,
                     folder=item.folder,
@@ -508,4 +511,34 @@ class ShareRequestUpdateController(BaseController):
 
         return self.get_response_object(
             share_request, context={"request": self.request}
+        )
+
+
+class ShareRequestPermissionCreateController(BaseController):
+    response_serializer_class = ShareRequestPermissionListSerializer
+    serializer_class = ShareRequestPermissionCreateSerializer
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(
+            data=self.request.data,
+            partial=True,
+            context={"request": self.request},
+        )
+        serializer.is_valid(raise_exception=True)
+        share_request = serializer.save()
+        return self.get_response_object(
+            share_request, context={"request": self.request}
+        )
+
+
+class ShareRequestDetailController(BaseController):
+    response_serializer_class = ShareRequestDetailSerializer
+
+    def __init__(self, request, share_request):
+        super().__init__(request)
+        self.share_request = share_request
+
+    def _execute(self, *args, **kwargs):
+        return self.get_response_object(
+            self.share_request, context={"request": self.request}
         )

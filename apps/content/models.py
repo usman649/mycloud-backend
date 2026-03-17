@@ -122,46 +122,64 @@ class PinnedFolder(CreatedUpdatedAbstractModel):
 
 
 class ShareRequest(CreatedUpdatedAbstractModel):
+    name = models.CharField(max_length=255)
+    link = models.UUIDField(unique=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        "authentication.User",
+        on_delete=models.CASCADE,
+        related_name="share_requests_received",
+    )
+    is_expired = models.BooleanField(default=False)
+    expired_date = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.owner}"
+
+
+class ShareRequestItem(CreatedUpdatedAbstractModel):
+    request = models.ForeignKey(
+        "content.ShareRequest", on_delete=models.CASCADE, related_name="items"
+    )
+
+    file = models.ForeignKey(
+        "content.File",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="share_request_items",
+    )
+
+    folder = models.ForeignKey(
+        "content.Folder",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="share_request_items",
+    )
+
+    def __str__(self):
+        item = self.file or self.folder
+        return f"{self.request} -> ({item})"
+
+
+class ShareRequestPermission(CreatedUpdatedAbstractModel):
     class Status(models.TextChoices):
         PENDING = "pending", "Pending"
         APPROVED = "approved", "Approved"
         REJECTED = "rejected", "Rejected"
 
+    request = models.ForeignKey(
+        "content.ShareRequest", on_delete=models.CASCADE, related_name="permissions"
+    )
     requester = models.ForeignKey(
         "authentication.User",
         on_delete=models.CASCADE,
-        related_name="share_requests_sent",
-    )
-
-    owner = models.ForeignKey(
-        "authentication.User",
-        on_delete=models.CASCADE,
-        related_name="share_requests_received",
+        related_name="share_request_permissions",
     )
 
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.PENDING
     )
 
-    message = models.TextField(blank=True, default="")
-
     def __str__(self):
-        return f"{self.requester.full_name}'s request to access files"
-
-
-class ShareRequestItem(models.Model):
-    request = models.ForeignKey(
-        ShareRequest, on_delete=models.CASCADE, related_name="items"
-    )
-
-    file = models.ForeignKey(
-        "content.File", on_delete=models.CASCADE, null=True, blank=True
-    )
-
-    folder = models.ForeignKey(
-        "content.Folder", on_delete=models.CASCADE, null=True, blank=True
-    )
-
-    def __str__(self):
-        item = self.file or self.folder
-        return f"{self.request} -> ({item})"
+        return f"{self.requester}'s permission and status is {self.status}"
