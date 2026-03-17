@@ -1,6 +1,8 @@
 import uuid
+
 from django.db import models
 from django.utils import timezone
+
 from apps.abstraction.base_model import CreatedUpdatedAbstractModel
 
 
@@ -27,6 +29,11 @@ class Folder(CreatedUpdatedAbstractModel):
             current = current.parent
 
         return list(reversed(breadcrumbs))
+
+    def has_ancestor_in(self, folder_ids):
+        ancestor_ids = set(self.tree_path.strip("/").split("/"))
+        folder_ids_set = {str(fid) for fid in folder_ids}
+        return bool(ancestor_ids & folder_ids_set)
 
     def save(self, *args, **kwargs):
         is_new = self._state.adding
@@ -111,12 +118,14 @@ class File(CreatedUpdatedAbstractModel):
     )
     preview_path = models.CharField(max_length=500, blank=True, default="")
     preview_mime_type = models.CharField(max_length=255, blank=True, default="")
-    preview_type = models.CharField(max_length=20, blank=True, default="") # image | hls
+    preview_type = models.CharField(
+        max_length=20, blank=True, default=""
+    )  # image | hls
     preview_meta = models.JSONField(default=dict, blank=True)
 
     def __str__(self):
         return self.name
-    
+
 
 class FavouriteFile(CreatedUpdatedAbstractModel):
     user = models.ForeignKey(
@@ -177,3 +186,67 @@ class PinnedFolder(CreatedUpdatedAbstractModel):
 
     class Meta:
         unique_together = ("user", "folder")
+
+
+class ShareRequest(CreatedUpdatedAbstractModel):
+    name = models.CharField(max_length=255)
+    link = models.UUIDField(unique=True, default=uuid.uuid4, editable=False)
+    owner = models.ForeignKey(
+        "authentication.User",
+        on_delete=models.CASCADE,
+        related_name="share_requests_received",
+    )
+    is_expired = models.BooleanField(default=False)
+    expired_date = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.owner}"
+
+
+class ShareRequestItem(CreatedUpdatedAbstractModel):
+    request = models.ForeignKey(
+        "content.ShareRequest", on_delete=models.CASCADE, related_name="items"
+    )
+
+    file = models.ForeignKey(
+        "content.File",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="share_request_items",
+    )
+
+    folder = models.ForeignKey(
+        "content.Folder",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="share_request_items",
+    )
+
+    def __str__(self):
+        item = self.file or self.folder
+        return f"{self.request} -> ({item})"
+
+
+class ShareRequestPermission(CreatedUpdatedAbstractModel):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    request = models.ForeignKey(
+        "content.ShareRequest", on_delete=models.CASCADE, related_name="permissions"
+    )
+    requester = models.ForeignKey(
+        "authentication.User",
+        on_delete=models.CASCADE,
+        related_name="share_request_permissions",
+    )
+
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.PENDING
+    )
+
+    def __str__(self):
+        return f"{self.requester}'s permission and status is {self.status}"
