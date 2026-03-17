@@ -151,7 +151,6 @@ class TusWebhookController(BaseController):
             context={"request": self.request},
         )
 
-
     def _handle_post_terminate(self, tus_id):
         File.objects.filter(tus_id=tus_id).update(
             upload_status=File.UploadStatus.FAILED
@@ -232,9 +231,9 @@ class RecentFilesController(BaseController):
 
     def _execute(self, *args, **kwargs):
         size = int(self.request.query_params.get("size", 5))
-        files = File.objects.filter(owner=self.request.user).order_by("-created_at")[
-            :size
-        ]
+        files = File.objects.filter(
+            owner=self.request.user, upload_status=File.UploadStatus.COMPLETED
+        ).order_by("-created_at")[:size]
         return self.get_response(files, many=True, context={"request": self.request})
 
 

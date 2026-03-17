@@ -53,7 +53,9 @@ class FolderCreateListController(BaseCRUDController):
     def get(self, *args, **kwargs):
         folders = Folder.objects.filter(owner=self.request.user, parent__isnull=True)
         files = File.objects.filter(
-            owner=self.request.user, folder__isnull=True
+            owner=self.request.user,
+            folder__isnull=True,
+            upload_status=File.UploadStatus.COMPLETED,
         ).annotate(
             is_favourite=Exists(
                 FavouriteFile.objects.filter(
