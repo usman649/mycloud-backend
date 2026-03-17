@@ -129,8 +129,8 @@ class ShareRequestPermissionCreateSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
-        share_request = self.context["share_request"]
-        requester = self.context["request"].user
+        share_request = self.context.get("share_request")
+        requester = self.context.get("request").user
 
         if ShareRequestPermission.objects.filter(
             request=share_request, requester=requester
@@ -141,10 +141,10 @@ class ShareRequestPermissionCreateSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.pop("link")
-        share_request = self.context["share_request"]
+        share_request = self.context.get("share_request")
         return ShareRequestPermission.objects.create(
             request=share_request,
-            requester=self.context["request"].user,
+            requester=self.context.get("request").user,
             **validated_data,
         )
 

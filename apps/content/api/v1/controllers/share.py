@@ -420,10 +420,13 @@ class ShareRequestCreateListController(BaseCRUDController):
 
         owner = None
 
-        if files:
-            owner = File.objects.get(id=files[0]).owner
-        elif folders:
-            owner = Folder.objects.get(id=folders[0]).owner
+        file = File.objects.filter(id=files[0]).first() if files else None
+        folder = Folder.objects.filter(id=folders[0]).first() if folders else None
+
+        owner = (file or folder) and (file or folder).owner
+
+        if not owner:
+            raise ObjectNotFoundException("Owner not found")
 
         share_request = ShareRequest.objects.create(
             name=name,
@@ -490,7 +493,6 @@ class ShareRequestPermissionCreateController(BaseController):
     def _execute(self, *args, **kwargs):
         serializer = self.serializer_class(
             data=self.request.data,
-            partial=True,
             context={"request": self.request},
         )
         serializer.is_valid(raise_exception=True)
