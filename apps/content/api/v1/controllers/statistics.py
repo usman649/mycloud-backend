@@ -10,11 +10,8 @@ from apps.storage.models import UserStorage
 
 
 class StatisticsController(BaseController):
-
-    def _execute(self, *args, **kwargs):
-        return self.get(*args, **kwargs)
     
-    def get(self, *args, **kwargs):
+    def _execute(self, *args, **kwargs):
         user = self.request.user
 
         file_stats = File.objects.filter(
