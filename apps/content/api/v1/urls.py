@@ -146,5 +146,9 @@ urlpatterns = [
         views.SelectionInfoAPIView.as_view(),
         name="selection-info",
     ),
-    
+    path(
+        "share-request/check-permission/",
+        views.ShareRequestCheckPermissionAPIView.as_view(),
+        name="share-request-check-permission",
+    ),
 ]
