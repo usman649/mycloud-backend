@@ -151,4 +151,14 @@ urlpatterns = [
         views.ShareRequestCheckPermissionAPIView.as_view(),
         name="share-request-check-permission",
     ),
+    path(
+        "favourite-file/all/",
+        views.FavouriteFileAllAPIView.as_view(),
+        name="favourite-file-all",
+    ),
+    path(
+        "statistics/",
+        views.StatisticsAPIView.as_view(),
+        name="statistics",
+    ),
 ]
