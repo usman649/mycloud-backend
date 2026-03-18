@@ -151,4 +151,10 @@ urlpatterns = [
         views.FavouriteFileAllAPIView.as_view(),
         name="favourite-file-all",
     ),
+    path(
+        "statistics/",
+        views.StatisticsAPIView.as_view(),
+        name="statistics",
+    ),
+    
 ]
