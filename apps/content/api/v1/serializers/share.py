@@ -170,3 +170,11 @@ class ShareRequestDetailSerializer(serializers.Serializer):
     owner = UserSerializer(read_only=True)
     items = ShareRequestItemSerializer(many=True, read_only=True)
     permissions = ShareRequestPermissionListSerializer(many=True, read_only=True)
+
+
+class ShareRequestCheckPermissionSerializer(serializers.Serializer):
+    link = serializers.UUIDField()
+
+
+class ShareRequestCheckPermissionOwnerSerializer(serializers.Serializer):
+    owner = UserSerializer(read_only=True)

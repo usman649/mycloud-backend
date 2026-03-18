@@ -15,6 +15,8 @@ from apps.content.api.v1.serializers.share import (
     SharedFileSerializer,
     SharedFolderSerializer,
     SharedWithMeUserSerializer,
+    ShareRequestCheckPermissionOwnerSerializer,
+    ShareRequestCheckPermissionSerializer,
     ShareRequestCreateSerializer,
     ShareRequestDetailSerializer,
     ShareRequestListSerializer,
@@ -22,7 +24,14 @@ from apps.content.api.v1.serializers.share import (
     ShareRequestPermissionListSerializer,
     ShareRequestPermissionUpdateSerializer,
 )
-from apps.content.models import File, FileShare, Folder, ShareRequest, ShareRequestItem
+from apps.content.models import (
+    File,
+    FileShare,
+    Folder,
+    ShareRequest,
+    ShareRequestItem,
+    ShareRequestPermission,
+)
 from apps.core.controllers import BaseController, BaseCRUDController
 from apps.core.exceptions import (
     ObjectNotFoundException,
@@ -512,4 +521,35 @@ class ShareRequestDetailController(BaseController):
     def _execute(self, *args, **kwargs):
         return self.get_response_object(
             self.share_request, context={"request": self.request}
+        )
+
+
+class ShareRequestCheckPermissionController(BaseController):
+    response_serializer_class = ShareRequestCheckPermissionOwnerSerializer
+    serializer_class = ShareRequestCheckPermissionSerializer
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(
+            data=self.request.data,
+            context={"request": self.request},
+        )
+        serializer.is_valid(raise_exception=True)
+        link = serializer.validated_data.get("link")
+        share_request = ShareRequest.objects.filter(link=link).first()
+
+        if not share_request:
+            raise ObjectNotFoundException("Share request not found.")
+
+        has_permission = ShareRequestPermission.objects.filter(
+            request=share_request,
+            requester=self.request.user,
+            status=ShareRequestPermission.Status.APPROVED,
+        ).exists()
+
+        if not has_permission:
+            raise PermissionDeniedException(
+                "You do not have approved access to this share request."
+            )
+        return self.get_response_object(
+            share_request, context={"request": self.request}
         )
