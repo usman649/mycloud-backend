@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from apps.content.api.v1.controllers.files import (
     FileDownloadController,
     FilePreviewController,
+    GalleryController,
     RecentFilesController,
     TusWebhookController,
 )
@@ -80,3 +81,15 @@ class RecentFilesAPIView(APIView):
     )
     def get(self, request, *args, **kwargs):
         return RecentFilesController(request=request).execute()
+
+
+class GalleryAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: GalleryController},
+        tags=["File"],
+        operation_description="Taking files by captured date.",
+    )
+    def get(self, request, *args, **kwargs):
+        return GalleryController(request=request).execute()

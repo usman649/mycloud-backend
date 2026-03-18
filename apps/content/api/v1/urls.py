@@ -156,5 +156,9 @@ urlpatterns = [
         views.StatisticsAPIView.as_view(),
         name="statistics",
     ),
-    
+    path(
+        "gallery/",
+        views.GalleryAPIView.as_view(),
+        name="gallery",
+    ),
 ]
