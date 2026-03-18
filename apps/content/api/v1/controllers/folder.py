@@ -1,5 +1,5 @@
 from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, QuerySet
 from rest_framework import status
 
 from apps.content.api.v1.serializers.files import FileSerializer
@@ -9,6 +9,7 @@ from apps.content.api.v1.serializers.folder import (
     FolderFileDeleteSerializer,
     FolderFileMoveSerializer,
     FolderFileRenameSerializer,
+    FolderListFilterSerializer,
     FolderSerializer,
 )
 from apps.content.models import FavouriteFile, File, Folder
@@ -20,6 +21,71 @@ from apps.core.exceptions import (
     FolderNotMoveException,
     TypeShouldBeFolderOrFileException,
 )
+
+
+class FolderListFilterMixin:
+    filter_serializer_class = FolderListFilterSerializer
+
+    def _get_filter_data(self) -> dict:
+        serializer = self.filter_serializer_class(data=self.request.query_params)
+        serializer.is_valid(raise_exception=True)
+        return serializer.validated_data
+
+    def _annotate_is_favourite(self, queryset):
+        return queryset.annotate(
+            is_favourite=Exists(
+                FavouriteFile.objects.filter(
+                    user=self.request.user,
+                    file=OuterRef("pk"),
+                )
+            )
+        )
+
+    def _apply_search_filter(self, folders, files, search):
+        if not search:
+            return folders, files
+
+        folders = folders.filter(name__icontains=search)
+        files = files.filter(name__icontains=search)
+        return folders, files
+
+    def _apply_type_filter(self, folders, files, file_type):
+        if file_type == "image":
+            folders = folders.none()
+            files = files.filter(mime_type__startswith="image/")
+        elif file_type == "video":
+            folders = folders.none()
+            files = files.filter(mime_type__startswith="video/")
+
+        return folders, files
+
+    def _apply_date_filter(self, folders, files, start_date=None, end_date=None):
+        if start_date:
+            folders = folders.filter(created_at__date__gte=start_date)
+            files = files.filter(created_at__date__gte=start_date)
+
+        if end_date:
+            folders = folders.filter(created_at__date__lte=end_date)
+            files = files.filter(created_at__date__lte=end_date)
+
+        return folders, files
+
+    def _apply_common_filters(self, folders, files, filters):
+        search = filters.get("search")
+        file_type = filters.get("type", "all")
+        start_date = filters.get("start_date")
+        end_date = filters.get("end_date")
+
+        folders, files = self._apply_search_filter(folders, files, search)
+        folders, files = self._apply_type_filter(folders, files, file_type)
+        folders, files = self._apply_date_filter(
+            folders=folders,
+            files=files,
+            start_date=start_date,
+            end_date=end_date,
+        )
+
+        return folders, files
 
 
 class FolderBreadcrumbController(BaseCRUDController):
@@ -35,7 +101,7 @@ class FolderBreadcrumbController(BaseCRUDController):
         )
 
 
-class FolderCreateListController(BaseCRUDController):
+class FolderCreateListController(FolderListFilterMixin, BaseCRUDController):
     serializer_class = FolderCreateSerializer
     response_serializer_class = FolderSerializer
 
@@ -50,19 +116,33 @@ class FolderCreateListController(BaseCRUDController):
             context={"request": self.request},
         )
 
-    def get(self, *args, **kwargs):
-        folders = Folder.objects.filter(owner=self.request.user, parent__isnull=True)
-        files = File.objects.filter(
+    def _get_root_folders(self) -> QuerySet:
+        return Folder.objects.filter(
+            owner=self.request.user,
+            parent__isnull=True,
+        ).order_by("-created_at")
+
+    def _get_root_files(self) -> QuerySet:
+        queryset = File.objects.filter(
             owner=self.request.user,
             folder__isnull=True,
             upload_status=File.UploadStatus.COMPLETED,
-        ).annotate(
-            is_favourite=Exists(
-                FavouriteFile.objects.filter(
-                    user=self.request.user, file=OuterRef("pk")
-                )
-            )
+        ).order_by("-created_at")
+
+        return self._annotate_is_favourite(queryset)
+
+    def get(self, *args, **kwargs):
+        filters = self._get_filter_data()
+
+        folders = self._get_root_folders()
+        files = self._get_root_files()
+
+        folders, files = self._apply_common_filters(
+            folders=folders,
+            files=files,
+            filters=filters,
         )
+
         return self.get_mixed_paginated_response(
             folders=folders,
             files=files,
@@ -72,21 +152,36 @@ class FolderCreateListController(BaseCRUDController):
         )
 
 
-class FolderDetailController(BaseCRUDController):
+class FolderDetailController(FolderListFilterMixin, BaseCRUDController):
     def __init__(self, request, folder_object):
         super().__init__(request)
         self.folder_object = folder_object
 
+    def _get_child_folders(self) -> QuerySet:
+        return self.folder_object.children.all().order_by("-created_at")
+
+    def _get_child_files(self) -> QuerySet:
+        queryset = self.folder_object.folder_files.filter(
+            upload_status=File.UploadStatus.COMPLETED,
+        ).order_by("-created_at")
+
+        return self._annotate_is_favourite(queryset)
+
     def get(self, *args, **kwargs):
+        filters = self._get_filter_data()
+
+        folders = self._get_child_folders()
+        files = self._get_child_files()
+
+        folders, files = self._apply_common_filters(
+            folders=folders,
+            files=files,
+            filters=filters,
+        )
+
         return self.get_mixed_paginated_response(
-            folders=self.folder_object.children.all(),
-            files=self.folder_object.folder_files.all().annotate(
-                is_favourite=Exists(
-                    FavouriteFile.objects.filter(
-                        user=self.request.user, file=OuterRef("pk")
-                    )
-                )
-            ),
+            folders=folders,
+            files=files,
             folder_serializer_class=FolderSerializer,
             file_serializer_class=FileSerializer,
             context={"request": self.request},

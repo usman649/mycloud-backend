@@ -9,7 +9,10 @@ from apps.content.api.v1.controllers.folder import (
     FolderFileMoveController,
     FolderFileRenameController,
 )
-from apps.content.api.v1.serializers.folder import FolderFileDeleteSerializer
+from apps.content.api.v1.serializers.folder import (
+    FolderFileDeleteSerializer,
+    FolderListFilterSerializer,
+)
 from apps.content.models import Folder
 from apps.core.core import APIViewObject
 from apps.core.swagger import auto_schema
@@ -44,6 +47,7 @@ class FolderCreateListAPIView(APIView):
 
     @auto_schema(
         controller_map={200: FolderCreateListController},
+        query_serializer=FolderListFilterSerializer,
         tags=["Folder"],
         operation_description="Folder list",
     )
@@ -58,6 +62,7 @@ class FolderDetailAPIView(APIViewObject):
 
     @auto_schema(
         controller_map={200: FolderDetailController},
+        query_serializer=FolderListFilterSerializer,
         tags=["Folder"],
         operation_description="Folder detail",
     )
