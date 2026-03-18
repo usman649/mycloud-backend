@@ -51,3 +51,13 @@ class FavouriteFileDeleteController(BaseController):
         return self.get_response_object(
             context={"request": self.request}, status_code=status.HTTP_204_NO_CONTENT
         )
+
+
+class FavouriteFileAllController(BaseController):
+    response_serializer_class = FavouriteFileListSerializer
+
+    def _execute(self, *args, **kwargs):
+        favourite_files = FavouriteFile.objects.filter(user=self.request.user)
+        return self.get_response(
+            favourite_files, many=True, context={"request": self.request}
+        )

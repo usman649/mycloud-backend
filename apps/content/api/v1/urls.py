@@ -146,5 +146,9 @@ urlpatterns = [
         views.SelectionInfoAPIView.as_view(),
         name="selection-info",
     ),
-    
+    path(
+        "favourite-file/all/",
+        views.FavouriteFileAllAPIView.as_view(),
+        name="favourite-file-all",
+    ),
 ]
