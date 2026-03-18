@@ -16,7 +16,7 @@ class InfoAPIView(APIView):
     @auto_schema(
         request_body=InfoRequestSerializer,
         controller_map={200: InfoController},
-        tags=["FileFolderInfo"],
+        tags=["Info"],
         operation_description="Get info for a single file or folder.",
     )
     def post(self, request, *args, **kwargs):
@@ -29,7 +29,7 @@ class SelectionInfoAPIView(APIView):
     @auto_schema(
         request_body=SelectionInfoRequestSerializer,
         controller_map={200: SelectionInfoController},
-        tags=["FileFolderInfo"],
+        tags=["Info"],
         operation_description="Get aggregated info for selected files and folders.",
     )
     def post(self, request, *args, **kwargs):

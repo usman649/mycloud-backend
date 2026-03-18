@@ -5,3 +5,4 @@ from .folder import *
 from .pinned_folders import *
 from .share import *
 from .info import *
+from .statistics import *

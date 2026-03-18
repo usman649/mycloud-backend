@@ -146,5 +146,10 @@ urlpatterns = [
         views.SelectionInfoAPIView.as_view(),
         name="selection-info",
     ),
+    path(
+        "statistics/",
+        views.StatisticsAPIView.as_view(),
+        name="statistics",
+    ),
     
 ]
