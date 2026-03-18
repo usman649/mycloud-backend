@@ -2,6 +2,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from apps.content.api.v1.controllers.favourite_file import (
+    FavouriteFileAllController,
     FavouriteFileCreateListController,
     FavouriteFileDeleteController,
 )
@@ -40,3 +41,15 @@ class FavouriteFileDeleteAPIView(APIView):
         return FavouriteFileDeleteController(
             request=request, file_id=self.kwargs.get("pk")
         ).execute()
+
+
+class FavouriteFileAllAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: FavouriteFileAllController},
+        tags=["FavouriteFolder"],
+        operation_description="Favourite file all",
+    )
+    def get(self, request, *args, **kwargs):
+        return FavouriteFileAllController(request=request).execute()
