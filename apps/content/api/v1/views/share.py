@@ -9,6 +9,7 @@ from apps.content.api.v1.controllers.share import (
     SharedByMeUserFilesController,
     SharedUserFilesController,
     SharedWithMeController,
+    ShareRequestCheckPermissionController,
     ShareRequestCreateListController,
     ShareRequestDetailController,
     ShareRequestPermissionCreateController,
@@ -183,3 +184,15 @@ class ShareRequestDetailAPIView(APIViewObject):
         return ShareRequestDetailController(
             request=request, share_request=self.get_object()
         ).execute()
+
+
+class ShareRequestCheckPermissionAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: ShareRequestCheckPermissionController},
+        tags=["ShareRequest"],
+        operation_description="Share request check permission",
+    )
+    def post(self, request, *args, **kwargs):
+        return ShareRequestCheckPermissionController(request=request).execute()
