@@ -312,3 +312,11 @@ class FilePreviewController(BaseCRUDController):
             status_code=200,
             context={"request": self.request},
         )
+
+
+class GalleryController(BaseController):
+    response_serializer_class = FileSerializer
+
+    def _execute(self, *args, **kwargs):
+        files = File.objects.filter(owner=self.request.user).order_by("-captured_at")
+        return self.get_paginated_response(files, context={"request": self.request})
