@@ -318,5 +318,7 @@ class GalleryController(BaseController):
     response_serializer_class = FileSerializer
 
     def _execute(self, *args, **kwargs):
-        files = File.objects.filter(owner=self.request.user).order_by("-captured_at")
+        files = File.objects.filter(
+            owner=self.request.user, upload_status=File.UploadStatus.COMPLETED
+        ).order_by("-captured_at")
         return self.get_paginated_response(files, context={"request": self.request})
