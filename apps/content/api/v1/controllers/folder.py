@@ -2,6 +2,8 @@ from django.db import transaction
 from django.db.models import Exists, OuterRef
 from rest_framework import status
 
+from apps.content.api.v1.filters.file import FileFilter
+from apps.content.api.v1.filters.folder import FolderFilter
 from apps.content.api.v1.serializers.files import FileSerializer
 from apps.content.api.v1.serializers.folder import (
     FolderCreateSerializer,
@@ -22,6 +24,32 @@ from apps.core.exceptions import (
 )
 
 
+class FolderListFilterMixin:
+    folder_filterset_class = FolderFilter
+    file_filterset_class = FileFilter
+
+    def _apply_filters(self, folders, files):
+        folder_filter = self.folder_filterset_class(
+            data=self.request.query_params,
+            queryset=folders,
+            request=self.request,
+        )
+        file_filter = self.file_filterset_class(
+            data=self.request.query_params,
+            queryset=files,
+            request=self.request,
+        )
+
+        folders = folder_filter.qs
+        files = file_filter.qs
+
+        file_type = self.request.query_params.get("type", "all")
+        if file_type in {"image", "video"}:
+            folders = folders.none()
+
+        return folders, files
+
+
 class FolderBreadcrumbController(BaseCRUDController):
     response_serializer_class = FolderDetailSerializer
 
@@ -35,7 +63,7 @@ class FolderBreadcrumbController(BaseCRUDController):
         )
 
 
-class FolderCreateListController(BaseCRUDController):
+class FolderCreateListController(FolderListFilterMixin, BaseCRUDController):
     serializer_class = FolderCreateSerializer
     response_serializer_class = FolderSerializer
 
@@ -50,19 +78,36 @@ class FolderCreateListController(BaseCRUDController):
             context={"request": self.request},
         )
 
-    def get(self, *args, **kwargs):
-        folders = Folder.objects.filter(owner=self.request.user, parent__isnull=True)
-        files = File.objects.filter(
+    def _get_root_folders(self):
+        return Folder.objects.filter(
             owner=self.request.user,
-            folder__isnull=True,
-            upload_status=File.UploadStatus.COMPLETED,
-        ).annotate(
-            is_favourite=Exists(
-                FavouriteFile.objects.filter(
-                    user=self.request.user, file=OuterRef("pk")
+            parent__isnull=True,
+        ).order_by("-created_at")
+
+    def _get_root_files(self):
+        return (
+            File.objects.filter(
+                owner=self.request.user,
+                folder__isnull=True,
+                upload_status=File.UploadStatus.COMPLETED,
+            )
+            .annotate(
+                is_favourite=Exists(
+                    FavouriteFile.objects.filter(
+                        user=self.request.user,
+                        file=OuterRef("pk"),
+                    )
                 )
             )
+            .order_by("-created_at")
         )
+
+    def get(self, *args, **kwargs):
+        folders = self._get_root_folders()
+        files = self._get_root_files()
+
+        folders, files = self._apply_filters(folders, files)
+
         return self.get_mixed_paginated_response(
             folders=folders,
             files=files,
@@ -72,21 +117,39 @@ class FolderCreateListController(BaseCRUDController):
         )
 
 
-class FolderDetailController(BaseCRUDController):
+class FolderDetailController(FolderListFilterMixin, BaseCRUDController):
     def __init__(self, request, folder_object):
         super().__init__(request)
         self.folder_object = folder_object
 
-    def get(self, *args, **kwargs):
-        return self.get_mixed_paginated_response(
-            folders=self.folder_object.children.all(),
-            files=self.folder_object.folder_files.all().annotate(
+    def _get_child_folders(self):
+        return self.folder_object.children.all().order_by("-created_at")
+
+    def _get_child_files(self):
+        return (
+            self.folder_object.folder_files.filter(
+                upload_status=File.UploadStatus.COMPLETED,
+            )
+            .annotate(
                 is_favourite=Exists(
                     FavouriteFile.objects.filter(
-                        user=self.request.user, file=OuterRef("pk")
+                        user=self.request.user,
+                        file=OuterRef("pk"),
                     )
                 )
-            ),
+            )
+            .order_by("-created_at")
+        )
+
+    def get(self, *args, **kwargs):
+        folders = self._get_child_folders()
+        files = self._get_child_files()
+
+        folders, files = self._apply_filters(folders, files)
+
+        return self.get_mixed_paginated_response(
+            folders=folders,
+            files=files,
             folder_serializer_class=FolderSerializer,
             file_serializer_class=FileSerializer,
             context={"request": self.request},
