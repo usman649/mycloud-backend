@@ -88,20 +88,43 @@ class FileShareController(BaseCRUDController):
                 message_key="folder_not_found",
             )
 
-        FileShare.objects.bulk_create(
-            [
-                FileShare(owner=self.request.user, shared_with=user, file=file)
-                for user in shared_with_users
-                for file in files
-            ]
-            + [
-                FileShare(owner=self.request.user, shared_with=user, folder=folder)
-                for user in shared_with_users
-                for folder in folders
-            ],
-            ignore_conflicts=True,
-            batch_size=500,
-        )
+        file_shares = [
+            FileShare(
+                owner=self.request.user,
+                shared_with=user,
+                file=file,
+                access_type=FileShare.AccessType.ALLOW,
+            )
+            for user in shared_with_users
+            for file in files
+        ]
+        if file_shares:
+            FileShare.objects.bulk_create(
+                file_shares,
+                update_conflicts=True,
+                unique_fields=["owner", "shared_with", "file"],
+                update_fields=["access_type"],
+                batch_size=500,
+            )
+
+        folder_shares = [
+            FileShare(
+                owner=self.request.user,
+                shared_with=user,
+                folder=folder,
+                access_type=FileShare.AccessType.ALLOW,
+            )
+            for user in shared_with_users
+            for folder in folders
+        ]
+        if folder_shares:
+            FileShare.objects.bulk_create(
+                folder_shares,
+                update_conflicts=True,
+                unique_fields=["owner", "shared_with", "folder"],
+                update_fields=["access_type"],
+                batch_size=500,
+            )
 
         return Response(
             data={"message": "Files and folders shared successfully"},
@@ -109,12 +132,15 @@ class FileShareController(BaseCRUDController):
         )
 
     def get(self, *args, **kwargs):
-        owner_shares = FileShare.objects.filter(owner=self.request.user).select_related(
-            "shared_with"
-        )
+        owner_shares = FileShare.objects.filter(
+            owner=self.request.user, access_type=FileShare.AccessType.ALLOW
+        ).select_related("shared_with")
 
         shared_files = (
-            File.objects.filter(shares__owner=self.request.user)
+            File.objects.filter(
+                shares__owner=self.request.user,
+                shares__access_type=FileShare.AccessType.ALLOW,
+            )
             .select_related("owner")
             .prefetch_related(
                 Prefetch("shares", queryset=owner_shares, to_attr="owner_shares")
@@ -123,7 +149,10 @@ class FileShareController(BaseCRUDController):
         )
 
         shared_folders = (
-            Folder.objects.filter(shares__owner=self.request.user)
+            Folder.objects.filter(
+                shares__owner=self.request.user,
+                shares__access_type=FileShare.AccessType.ALLOW,
+            )
             .select_related("owner")
             .prefetch_related(
                 Prefetch("shares", queryset=owner_shares, to_attr="owner_shares")
@@ -139,38 +168,95 @@ class FileShareController(BaseCRUDController):
             context={"request": self.request},
         )
 
-    def _delete_by_phone_media(self, shared_with_users, file_ids, folder_ids):
-        if file_ids:
+    @transaction.atomic
+    def _bulk_unshare(self, users, files=None, folders=None):
+        files, folders = files or [], folders or []
+        if not users or not (files or folders):
+            return
+
+        user_ids = [u.id for u in users]
+        user_map = {u.id: u for u in users}
+
+        if files:
             FileShare.objects.filter(
                 owner=self.request.user,
-                shared_with__in=shared_with_users,
-                file_id__in=file_ids,
+                shared_with_id__in=user_ids,
+                file_id__in=[f.id for f in files],
             ).delete()
-
-        if folder_ids:
+        if folders:
             FileShare.objects.filter(
                 owner=self.request.user,
-                shared_with__in=shared_with_users,
-                folder_id__in=folder_ids,
+                shared_with_id__in=user_ids,
+                folder_id__in=[fo.id for fo in folders],
             ).delete()
 
-    def _delete_by_phone(self, shared_with_users):
-        FileShare.objects.filter(
-            owner=self.request.user, shared_with__in=shared_with_users
-        ).delete()
+        all_ancestor_ids = set()
+        items_info = []
 
-    def _delete_by_media(self, file_ids, folder_ids):
-        if file_ids:
-            FileShare.objects.filter(
-                owner=self.request.user,
-                file_id__in=file_ids,
-            ).delete()
+        for f in files:
+            if f.folder_id and f.folder:
+                ancs = set(f.folder.tree_path.strip("/").split("/"))
+                items_info.append(("file", f, ancs))
+                all_ancestor_ids |= ancs
 
-        if folder_ids:
-            FileShare.objects.filter(
-                owner=self.request.user,
-                folder_id__in=folder_ids,
-            ).delete()
+        for fo in folders:
+            path = fo.tree_path.strip("/")
+            if path:
+                ancs = set(path.split("/")[:-1])
+                if ancs:
+                    items_info.append(("folder", fo, ancs))
+                    all_ancestor_ids |= ancs
+
+        if not items_info:
+            return
+
+        ancestor_users = {}
+        for uid, fid in FileShare.objects.filter(
+            owner=self.request.user,
+            shared_with_id__in=user_ids,
+            folder_id__in=all_ancestor_ids,
+            access_type=FileShare.AccessType.ALLOW,
+        ).values_list("shared_with_id", "folder_id"):
+            ancestor_users.setdefault(str(fid), set()).add(uid)
+
+        if not ancestor_users:
+            return
+
+        deny_records = []
+        for field, item, ancs in items_info:
+            affected_uids = set()
+            for anc_id in ancs:
+                affected_uids |= ancestor_users.get(anc_id, set())
+
+            deny_records.extend(
+                FileShare(
+                    owner=self.request.user,
+                    shared_with=user_map[uid],
+                    access_type=FileShare.AccessType.DENY,
+                    **{field: item},
+                )
+                for uid in affected_uids
+            )
+
+        file_denies = [d for d in deny_records if d.file_id]
+        folder_denies = [d for d in deny_records if d.folder_id]
+
+        if file_denies:
+            FileShare.objects.bulk_create(
+                file_denies,
+                update_conflicts=True,
+                unique_fields=["owner", "shared_with", "file"],
+                update_fields=["access_type"],
+                batch_size=500,
+            )
+        if folder_denies:
+            FileShare.objects.bulk_create(
+                folder_denies,
+                update_conflicts=True,
+                unique_fields=["owner", "shared_with", "folder"],
+                update_fields=["access_type"],
+                batch_size=500,
+            )
 
     def delete(self, *args, **kwargs):
         serializer = FileShareDeleteSerializer(data=self.request.data)
@@ -180,23 +266,39 @@ class FileShareController(BaseCRUDController):
         file_ids = serializer.validated_data.get("file_ids", [])
         folder_ids = serializer.validated_data.get("folder_ids", [])
 
-        shared_with_users = list(User.objects.filter(phone_number__in=phone_numbers))
-        existing_numbers = {user.phone_number for user in shared_with_users}
-        missing_numbers = set(phone_numbers) - existing_numbers
-        if missing_numbers:
-            raise ObjectNotFoundException(
-                message=f"Users not found for numbers: {', '.join(missing_numbers)}",
-                message_key="user_not_found",
-            )
+        users = []
+        if phone_numbers:
+            users = list(User.objects.filter(phone_number__in=phone_numbers))
+            missing = set(phone_numbers) - {u.phone_number for u in users}
+            if missing:
+                raise ObjectNotFoundException(
+                    message=f"Users not found for numbers: {', '.join(missing)}",
+                    message_key="user_not_found",
+                )
 
-        if not file_ids and not folder_ids:
-            self._delete_by_phone(shared_with_users)
+        has_media = bool(file_ids or folder_ids)
 
-        elif file_ids or folder_ids:
-            self._delete_by_phone_media(shared_with_users, file_ids, folder_ids)
+        if users and not has_media:
+            FileShare.objects.filter(
+                owner=self.request.user, shared_with__in=users
+            ).delete()
+        elif has_media:
+            if not users:
+                users = list(
+                    User.objects.filter(
+                        shared_with_me__owner=self.request.user,
+                        shared_with_me__file_id__in=file_ids,
+                    ).union(
+                        User.objects.filter(
+                            shared_with_me__owner=self.request.user,
+                            shared_with_me__folder_id__in=folder_ids,
+                        )
+                    )
+                )
 
-        if not phone_numbers and (file_ids or folder_ids):
-            self._delete_by_media(file_ids, folder_ids)
+            files = list(File.objects.filter(id__in=file_ids).select_related("folder"))
+            folders = list(Folder.objects.filter(id__in=folder_ids))
+            self._bulk_unshare(users, files=files, folders=folders)
 
         return Response(
             data={"message": "Files and folders unshared successfully"},
@@ -209,7 +311,10 @@ class SharedByMeController(BaseCRUDController):
 
     def get(self, *args, **kwargs):
         results = (
-            User.objects.filter(shared_with_me__owner=self.request.user)
+            User.objects.filter(
+                shared_with_me__owner=self.request.user,
+                shared_with_me__access_type=FileShare.AccessType.ALLOW,
+            )
             .annotate(shared_count=Count("shared_with_me"))
             .order_by("-shared_count")
         )
@@ -224,7 +329,10 @@ class SharedWithMeController(BaseCRUDController):
 
     def get(self, *args, **kwargs):
         results = (
-            User.objects.filter(shared_by_me__shared_with=self.request.user)
+            User.objects.filter(
+                shared_by_me__shared_with=self.request.user,
+                shared_by_me__access_type=FileShare.AccessType.ALLOW,
+            )
             .annotate(shared_count=Count("shared_by_me"))
             .order_by("-shared_count")
         )
@@ -249,11 +357,8 @@ class SharedByMeFoldersController(BaseController):
                 message_key="folder_not_found",
             )
 
-        shared_folder_ids = FileShare.objects.filter(
-            owner=self.request.user, folder__isnull=False
-        ).values_list("folder_id", flat=True)
-
-        has_folder_access = folder.has_ancestor_in(shared_folder_ids)
+        access_type = folder.check_access(self.request.user)
+        has_folder_access = access_type == FileShare.AccessType.ALLOW
 
         if not has_folder_access:
             raise PermissionDeniedException(
@@ -303,11 +408,8 @@ class SharedByMeUserFilesController(BaseCRUDController):
                     message_key="folder_not_found",
                 )
 
-            shared_folder_ids = FileShare.objects.filter(
-                owner=self.request.user, shared_with=shared_with, folder__isnull=False
-            ).values_list("folder_id", flat=True)
-
-            has_folder_access = folder.has_ancestor_in(shared_folder_ids)
+            access_type = folder.check_access(shared_with)
+            has_folder_access = access_type == FileShare.AccessType.ALLOW
 
             if not has_folder_access:
                 raise PermissionDeniedException(
@@ -324,11 +426,17 @@ class SharedByMeUserFilesController(BaseCRUDController):
             )
 
         shared_file_ids = FileShare.objects.filter(
-            owner=self.request.user, shared_with=shared_with, file__isnull=False
+            owner=self.request.user,
+            shared_with=shared_with,
+            file__isnull=False,
+            access_type=FileShare.AccessType.ALLOW,
         ).values_list("file_id", flat=True)
 
         shared_folder_ids = FileShare.objects.filter(
-            owner=self.request.user, shared_with=shared_with, folder__isnull=False
+            owner=self.request.user,
+            shared_with=shared_with,
+            folder__isnull=False,
+            access_type=FileShare.AccessType.ALLOW,
         ).values_list("folder_id", flat=True)
 
         files = File.objects.filter(id__in=shared_file_ids)
@@ -374,11 +482,8 @@ class SharedUserFilesController(BaseCRUDController):
                     message_key="folder_not_found",
                 )
 
-            shared_folder_ids = FileShare.objects.filter(
-                owner=owner, shared_with=self.request.user, folder__isnull=False
-            ).values_list("folder_id", flat=True)
-
-            has_folder_access = folder.has_ancestor_in(shared_folder_ids)
+            access_type = folder.check_access(self.request.user)
+            has_folder_access = access_type == FileShare.AccessType.ALLOW
 
             if not has_folder_access:
                 raise PermissionDeniedException(
@@ -395,11 +500,17 @@ class SharedUserFilesController(BaseCRUDController):
             )
 
         shared_file_ids = FileShare.objects.filter(
-            owner=owner, shared_with=self.request.user, file__isnull=False
+            owner=owner,
+            shared_with=self.request.user,
+            file__isnull=False,
+            access_type=FileShare.AccessType.ALLOW,
         ).values_list("file_id", flat=True)
 
         shared_folder_ids = FileShare.objects.filter(
-            owner=owner, shared_with=self.request.user, folder__isnull=False
+            owner=owner,
+            shared_with=self.request.user,
+            folder__isnull=False,
+            access_type=FileShare.AccessType.ALLOW,
         ).values_list("folder_id", flat=True)
 
         files = File.objects.filter(id__in=shared_file_ids)
