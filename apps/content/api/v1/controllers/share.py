@@ -357,15 +357,6 @@ class SharedByMeFoldersController(BaseController):
                 message_key="folder_not_found",
             )
 
-        access_type = folder.check_access(self.request.user)
-        has_folder_access = access_type == FileShare.AccessType.ALLOW
-
-        if not has_folder_access:
-            raise PermissionDeniedException(
-                message="You don't have access to this folder",
-                message_key="no_folder_access",
-            )
-
         return self.get_mixed_paginated_response(
             folders=folder.children.all(),
             files=folder.folder_files.all(),
