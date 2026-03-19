@@ -540,11 +540,16 @@ class ShareRequestCheckPermissionController(BaseController):
         if not share_request:
             raise ObjectNotFoundException("Share request not found.")
 
-        has_permission = ShareRequestPermission.objects.filter(
-            request=share_request,
-            requester=self.request.user,
-            status=ShareRequestPermission.Status.APPROVED,
-        ).exists()
+        is_owner = share_request.owner == self.request.user
+
+        has_permission = (
+            is_owner
+            or ShareRequestPermission.objects.filter(
+                request=share_request,
+                requester=self.request.user,
+                status=ShareRequestPermission.Status.APPROVED,
+            ).exists()
+        )
 
         if not has_permission:
             raise PermissionDeniedException(
