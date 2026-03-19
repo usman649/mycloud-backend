@@ -35,6 +35,20 @@ class Folder(CreatedUpdatedAbstractModel):
         folder_ids_set = {str(fid) for fid in folder_ids}
         return bool(ancestor_ids & folder_ids_set)
 
+    def check_access(self, user):
+        ancestor_ids = self.tree_path.strip("/").split("/")
+
+        share = (
+            FileShare.objects.filter(shared_with=user, folder_id__in=ancestor_ids)
+            .select_related("folder")
+            .order_by("-folder__tree_path")
+            .first()
+        )
+
+        if share:
+            return share.access_type
+        return None
+
     def save(self, *args, **kwargs):
         is_new = self._state.adding
 
@@ -118,13 +132,21 @@ class File(CreatedUpdatedAbstractModel):
     )
     preview_path = models.CharField(max_length=500, blank=True, default="")
     preview_mime_type = models.CharField(max_length=255, blank=True, default="")
-    preview_type = models.CharField(
-        max_length=20, blank=True, default=""
-    )  # image | hls
+    preview_type = models.CharField(max_length=20, blank=True, default="")
     preview_meta = models.JSONField(default=dict, blank=True)
 
     def __str__(self):
         return self.name
+
+    def check_access(self, user):
+        file_share = self.shares.filter(shared_with=user).first()
+        if file_share:
+            return file_share.access_type
+
+        if self.folder:
+            return self.folder.check_access(user)
+
+        return None
 
 
 class FavouriteFile(CreatedUpdatedAbstractModel):
@@ -140,6 +162,10 @@ class FavouriteFile(CreatedUpdatedAbstractModel):
 
 
 class FileShare(CreatedUpdatedAbstractModel):
+    class AccessType(models.TextChoices):
+        ALLOW = "allow", "Allow"
+        DENY = "deny", "Deny"
+
     owner = models.ForeignKey(
         "authentication.User", on_delete=models.CASCADE, related_name="shared_by_me"
     )
@@ -159,6 +185,11 @@ class FileShare(CreatedUpdatedAbstractModel):
         related_name="shares",
         null=True,
         blank=True,
+    )
+    access_type = models.CharField(
+        max_length=10,
+        choices=AccessType.choices,
+        default=AccessType.ALLOW,
     )
 
     class Meta:
