@@ -1,14 +1,14 @@
-import os
+import contextlib
 import json
 import logging
-import tempfile
-import contextlib
+import os
 import subprocess
-from datetime import datetime, timedelta, timezone as dt_timezone
+import tempfile
+from datetime import UTC, datetime, timedelta
 
 from celery import shared_task
 from django.conf import settings
-from PIL import Image, ImageOps, UnidentifiedImageError, ExifTags
+from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
 
 from apps.content.minio_service import minio_client
 from apps.content.models import File
@@ -39,6 +39,7 @@ Image.MAX_IMAGE_PIXELS = 500_000_000
 
 ### HELPER FUNCTIONS
 
+
 # Captured_at
 def _parse_exif_datetime(value: str):
     if not value:
@@ -46,7 +47,7 @@ def _parse_exif_datetime(value: str):
 
     try:
         dt = datetime.strptime(value, "%Y:%m:%d %H:%M:%S")
-        return dt.replace(tzinfo=dt_timezone.utc)
+        return dt.replace(tzinfo=UTC)
     except Exception:
         return None
 
@@ -100,7 +101,7 @@ def _update_captured_at(file_id: str, captured_at) -> None:
         File.objects.filter(id=file_id).update(captured_at=captured_at)
 
 
-# Thumbnail and preview 
+# Thumbnail and preview
 def _get_file(file_id: str) -> File | None:
     return File.objects.filter(id=file_id).first()
 
@@ -143,6 +144,14 @@ def _download_from_minio(object_name: str, target_path: str) -> None:
         object_name=object_name,
         file_path=target_path,
     )
+
+
+def _get_video_duration(probe: dict) -> float:
+    value = probe.get("format", {}).get("duration")
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 0.0
 
 
 def _upload_file_to_minio(
@@ -317,14 +326,13 @@ def _get_video_preview_height(source_height: int) -> int:
 
 
 def _build_video_scale_filter(target_height: int) -> str:
-    return (
-        f"scale=-2:{target_height}:force_original_aspect_ratio=decrease,"
-        "format=yuv420p"
-    )
+    return f"scale=-2:{target_height}:force_original_aspect_ratio=decrease"
 
 
 def _has_audio_stream(probe: dict) -> bool:
-    return any(stream.get("codec_type") == "audio" for stream in probe.get("streams", []))
+    return any(
+        stream.get("codec_type") == "audio" for stream in probe.get("streams", [])
+    )
 
 
 def _should_generate_video_preview(mime_type: str, source_height: int) -> bool:
@@ -343,24 +351,41 @@ def _build_ffmpeg_video_preview_command(
     cmd = [
         "ffmpeg",
         "-y",
+        "-nostdin",
+        "-hide_banner",
+        "-threads",
+        "2",
         "-i",
         source_path,
+        "-map",
+        "0:v:0",
         "-movflags",
         "+faststart",
         "-vf",
-        scale_filter,
+        f"{scale_filter},fps=24",
         "-c:v",
         "libx264",
         "-preset",
         "ultrafast",
         "-crf",
-        "30",
+        "32",
         "-pix_fmt",
         "yuv420p",
     ]
 
     if has_audio:
-        cmd.extend(["-c:a", "aac", "-b:a", "96k", "-ac", "2"])
+        cmd.extend(
+            [
+                "-map",
+                "0:a:0?",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "96k",
+                "-ac",
+                "2",
+            ]
+        )
     else:
         cmd.append("-an")
 
@@ -368,16 +393,18 @@ def _build_ffmpeg_video_preview_command(
     return cmd
 
 
-def _run_subprocess(cmd: list[str]) -> None:
+def _run_subprocess(cmd: list[str], timeout: int | None = None) -> None:
     subprocess.run(
         cmd,
         check=True,
         capture_output=True,
         text=True,
+        timeout=timeout,
     )
 
 
 ### TASKS
+
 
 @shared_task(bind=True, max_retries=3)
 def generate_image_thumbnail(self, file_id: str):
@@ -467,6 +494,8 @@ def generate_video_thumbnail(self, file_id: str):
             [
                 "ffmpeg",
                 "-y",
+                "-nostdin",
+                "-hide_banner",
                 "-ss",
                 "00:00:01",
                 "-i",
@@ -507,6 +536,7 @@ def generate_video_preview_mp4(self, file_id: str):
 
     source_path = _create_temp_file(".video")
     preview_path = _create_temp_file(".mp4")
+    timeout = None
 
     _set_preview_processing(file_id)
 
@@ -544,7 +574,13 @@ def generate_video_preview_mp4(self, file_id: str):
             scale_filter=scale_filter,
             has_audio=has_audio,
         )
-        _run_subprocess(cmd)
+
+        duration = _get_video_duration(probe)
+
+        timeout = max(600, int(duration * 4))
+        timeout = min(timeout, 12 * 60 * 60)
+
+        _run_subprocess(cmd, timeout=timeout)
 
         preview_minio_path = _upload_video_preview_to_minio(file_obj, preview_path)
         _set_preview_completed(
@@ -560,16 +596,17 @@ def generate_video_preview_mp4(self, file_id: str):
                 "preview_height": target_height,
             },
         )
-    except subprocess.CalledProcessError as exc:
+    except subprocess.TimeoutExpired as exc:
         _set_preview_failed(file_id)
-        error_message = exc.stderr[:4000] if exc.stderr else str(exc)
         logger.exception(
-            "FFmpeg MP4 preview generation failed for file_id=%s, error=%s",
+            "FFmpeg MP4 preview generation timed out for file_id=%s after %s seconds",
             file_id,
-            error_message,
+            timeout,
         )
         raise self.retry(
-            exc=Exception(f"FFmpeg MP4 preview generation failed: {error_message}"),
+            exc=Exception(
+                f"FFmpeg MP4 preview generation timed out after {timeout} seconds"
+            ),
             countdown=10,
         ) from exc
     except Exception as exc:
