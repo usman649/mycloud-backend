@@ -284,17 +284,33 @@ class FileShareController(BaseCRUDController):
             ).delete()
         elif has_media:
             if not users:
-                users = list(
-                    User.objects.filter(
-                        shared_with_me__owner=self.request.user,
-                        shared_with_me__file_id__in=file_ids,
-                    ).union(
-                        User.objects.filter(
-                            shared_with_me__owner=self.request.user,
-                            shared_with_me__folder_id__in=folder_ids,
-                        )
-                    )
+                # Find users with DIRECT shares on these files/folders
+                direct_users = User.objects.filter(
+                    shared_with_me__owner=self.request.user,
+                    shared_with_me__file_id__in=file_ids,
+                ) | User.objects.filter(
+                    shared_with_me__owner=self.request.user,
+                    shared_with_me__folder_id__in=folder_ids,
                 )
+
+                ancestor_ids = set()
+                for f in File.objects.filter(id__in=file_ids).select_related("folder"):
+                    if f.folder:
+                        ancestor_ids.update(f.folder.tree_path.strip("/").split("/"))
+                for fo in Folder.objects.filter(id__in=folder_ids):
+                    path = fo.tree_path.strip("/")
+                    if path:
+                        ancestor_ids.update(path.split("/")[:-1])
+
+                inherited_users = User.objects.none()
+                if ancestor_ids:
+                    inherited_users = User.objects.filter(
+                        shared_with_me__owner=self.request.user,
+                        shared_with_me__folder_id__in=list(ancestor_ids),
+                        shared_with_me__access_type=FileShare.AccessType.ALLOW,
+                    )
+
+                users = list((direct_users | inherited_users).distinct())
 
             files = list(File.objects.filter(id__in=file_ids).select_related("folder"))
             folders = list(Folder.objects.filter(id__in=folder_ids))
