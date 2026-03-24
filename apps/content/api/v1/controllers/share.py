@@ -374,8 +374,14 @@ class SharedByMeFoldersController(BaseController):
             )
 
         return self.get_mixed_paginated_response(
-            folders=folder.children.all(),
-            files=folder.folder_files.all(),
+            folders=folder.children.exclude(
+                shares__owner=self.request.user,
+                shares__access_type=FileShare.AccessType.DENY,
+            ),
+            files=folder.folder_files.exclude(
+                shares__owner=self.request.user,
+                shares__access_type=FileShare.AccessType.DENY,
+            ),
             folder_serializer_class=SharedFolderSerializer,
             file_serializer_class=SharedFileSerializer,
             context={"request": self.request},
