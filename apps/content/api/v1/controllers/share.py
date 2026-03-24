@@ -409,8 +409,14 @@ class SharedByMeUserFilesController(BaseCRUDController):
                 )
 
             return self.get_mixed_paginated_response(
-                folders=folder.children.all(),
-                files=folder.folder_files.all(),
+                folders=folder.children.exclude(
+                    shares__shared_with=shared_with,
+                    shares__access_type=FileShare.AccessType.DENY,
+                ),
+                files=folder.folder_files.exclude(
+                    shares__shared_with=shared_with,
+                    shares__access_type=FileShare.AccessType.DENY,
+                ),
                 folder_serializer_class=FolderSerializer,
                 file_serializer_class=FileSerializer,
                 context={"request": self.request},
@@ -483,8 +489,14 @@ class SharedUserFilesController(BaseCRUDController):
                 )
 
             return self.get_mixed_paginated_response(
-                folders=folder.children.all(),
-                files=folder.folder_files.all(),
+                folders=folder.children.exclude(
+                    shares__shared_with=self.request.user,
+                    shares__access_type=FileShare.AccessType.DENY,
+                ),
+                files=folder.folder_files.exclude(
+                    shares__shared_with=self.request.user,
+                    shares__access_type=FileShare.AccessType.DENY,
+                ),
                 folder_serializer_class=FolderSerializer,
                 file_serializer_class=FileSerializer,
                 context={"request": self.request},
