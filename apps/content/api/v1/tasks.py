@@ -2,6 +2,7 @@ import contextlib
 import json
 import logging
 import os
+import shutil
 import subprocess
 import tempfile
 from datetime import UTC, datetime
@@ -23,7 +24,14 @@ IMAGE_PREVIEW_MAX_SIZE = (2560, 2560)
 IMAGE_PREVIEW_QUALITY = 85
 IMAGE_PREVIEW_CONTENT_TYPE = "image/webp"
 
-VIDEO_PREVIEW_MAX_HEIGHT = 1080
+QUALITY_PROFILES = [
+    {"label": "1080p", "height": 1080, "bitrate": "4000k", "audio": "192k"},
+    {"label": "720p", "height": 720, "bitrate": "2500k", "audio": "128k"},
+    {"label": "480p", "height": 480, "bitrate": "1000k", "audio": "128k"},
+    {"label": "360p", "height": 360, "bitrate": "600k", "audio": "96k"},
+    {"label": "240p", "height": 240, "bitrate": "300k", "audio": "64k"},
+]
+
 VIDEO_PREVIEW_MIME_TYPE = "video/mp4"
 
 EXIF_TAGS = {v: k for k, v in ExifTags.TAGS.items()}
@@ -321,14 +329,6 @@ def _get_video_dimensions(video_stream: dict) -> tuple[int, int]:
     return width, height
 
 
-def _get_video_preview_height(source_height: int) -> int:
-    return min(source_height, VIDEO_PREVIEW_MAX_HEIGHT)
-
-
-def _build_video_scale_filter(target_height: int) -> str:
-    return f"scale=-2:{target_height}:force_original_aspect_ratio=decrease"
-
-
 def _has_audio_stream(probe: dict) -> bool:
     return any(
         stream.get("codec_type") == "audio" for stream in probe.get("streams", [])
@@ -336,59 +336,80 @@ def _has_audio_stream(probe: dict) -> bool:
 
 
 def _should_generate_video_preview(mime_type: str, source_height: int) -> bool:
-    return (
-        mime_type not in BROWSER_SUPPORTED_VIDEO_MIME_TYPES
-        or source_height > VIDEO_PREVIEW_MAX_HEIGHT
-    )
+    return mime_type not in BROWSER_SUPPORTED_VIDEO_MIME_TYPES or source_height > 240
 
 
-def _build_ffmpeg_video_preview_command(
+def _build_ffmpeg_multi_quality_command(
     source_path: str,
-    preview_path: str,
-    scale_filter: str,
+    output_dir: str,
+    source_height: int,
     has_audio: bool,
-) -> list[str]:
+) -> tuple[list[str], list[dict]]:
     cmd = [
         "ffmpeg",
         "-y",
         "-nostdin",
         "-hide_banner",
+        "-threads",
+        "2",
         "-i",
         source_path,
-        "-map",
-        "0:v:0",
-        "-movflags",
-        "+faststart",
-        "-vf",
-        f"{scale_filter},fps=24",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "ultrafast",
-        "-crf",
-        "32",
-        "-pix_fmt",
-        "yuv420p",
     ]
 
-    if has_audio:
+    active_profiles = [q for q in QUALITY_PROFILES if q["height"] <= source_height]
+    if not active_profiles:
+        active_profiles = [QUALITY_PROFILES[-1]]
+
+    outputs = []
+    for q in active_profiles:
+        output_path = os.path.join(output_dir, f"{q['label']}.mp4")
+        scale = f"scale=-2:{q['height']}:force_original_aspect_ratio=decrease"
+
         cmd.extend(
             [
                 "-map",
-                "0:a:0?",
-                "-c:a",
-                "aac",
-                "-b:a",
-                "96k",
-                "-ac",
-                "2",
+                "0:v:0",
+                "-vf",
+                f"{scale},fps=24",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "fast",
+                "-crf",
+                "28",
+                "-maxrate",
+                q["bitrate"],
+                "-bufsize",
+                str(int(q["bitrate"].replace("k", "")) * 2) + "k",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
             ]
         )
-    else:
-        cmd.append("-an")
 
-    cmd.append(preview_path)
-    return cmd
+        if has_audio:
+            cmd.extend(
+                [
+                    "-map",
+                    "0:a:0?",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    q["audio"],
+                    "-ac",
+                    "2",
+                ]
+            )
+        else:
+            cmd.append("-an")
+
+        cmd.append(output_path)
+        outputs.append(
+            {"label": q["label"], "height": q["height"], "path": output_path}
+        )
+
+    return cmd, outputs
 
 
 def _build_ffmpeg_thumbnail_command(
@@ -512,7 +533,7 @@ def process_video_pipeline(self, file_id: str):
 
     source_path = _create_temp_file(".video")
     thumb_path = _create_temp_file(".jpg")
-    preview_path = _create_temp_file(".mp4")
+    temp_dir = None
     timeout = None
 
     _set_preview_processing(file_id)
@@ -567,36 +588,47 @@ def process_video_pipeline(self, file_id: str):
             )
             return
 
-        target_height = _get_video_preview_height(source_height)
-        scale_filter = _build_video_scale_filter(target_height)
         has_audio = _has_audio_stream(probe)
+        temp_dir = tempfile.mkdtemp()
 
-        cmd = _build_ffmpeg_video_preview_command(
+        cmd, outputs = _build_ffmpeg_multi_quality_command(
             source_path=source_path,
-            preview_path=preview_path,
-            scale_filter=scale_filter,
+            output_dir=temp_dir,
+            source_height=source_height,
             has_audio=has_audio,
         )
 
         duration = _get_video_duration(probe)
-
-        timeout = max(600, int(duration * 4))
+        timeout = max(1200, int(duration * 10))
         timeout = min(timeout, 12 * 60 * 60)
 
         _run_subprocess(cmd, timeout=timeout)
 
-        preview_minio_path = _upload_video_preview_to_minio(file_obj, preview_path)
+        streams_meta = []
+        for out in outputs:
+            object_name = f"previews/videos/{file_obj.id}_{out['label']}.mp4"
+            _upload_file_to_minio(
+                object_name=object_name,
+                file_path=out["path"],
+                content_type=VIDEO_PREVIEW_MIME_TYPE,
+            )
+            streams_meta.append(
+                {"label": out["label"], "path": object_name, "height": out["height"]}
+            )
+
+        highest_quality_path = streams_meta[0]["path"]
+
         _set_preview_completed(
             file_id=file_id,
-            preview_path=preview_minio_path,
+            preview_path=highest_quality_path,
             preview_mime_type=VIDEO_PREVIEW_MIME_TYPE,
             preview_type="video",
             preview_meta={
                 "source": "generated",
-                "format": "mp4",
+                "format": "multi_mp4",
                 "source_width": source_width,
                 "source_height": source_height,
-                "preview_height": target_height,
+                "streams": streams_meta,
             },
         )
     except subprocess.TimeoutExpired as exc:
@@ -618,4 +650,5 @@ def process_video_pipeline(self, file_id: str):
     finally:
         _remove_file_safely(source_path)
         _remove_file_safely(thumb_path)
-        _remove_file_safely(preview_path)
+        if temp_dir and os.path.exists(temp_dir):
+            shutil.rmtree(temp_dir, ignore_errors=True)

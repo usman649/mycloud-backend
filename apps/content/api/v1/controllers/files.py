@@ -260,6 +260,7 @@ class FilePreviewController(BaseCRUDController):
             return self.get_response_object(
                 obj={
                     "url": None,
+                    "streams": [],
                     "name": file.name,
                     "mime_type": file.preview_mime_type or mime_type,
                     "size": file.size,
@@ -276,6 +277,7 @@ class FilePreviewController(BaseCRUDController):
             return self.get_response_object(
                 obj={
                     "url": None,
+                    "streams": [],
                     "name": file.name,
                     "mime_type": file.preview_mime_type or mime_type,
                     "size": file.size,
@@ -294,9 +296,26 @@ class FilePreviewController(BaseCRUDController):
             expires=timedelta(hours=1),
         )
 
+        streams = []
+        if file.preview_meta and "streams" in file.preview_meta:
+            for stream in file.preview_meta["streams"]:
+                s_url = minio_client.presigned_get_object(
+                    bucket_name=settings.MINIO_BUCKET,
+                    object_name=stream["path"],
+                    expires=timedelta(hours=1),
+                )
+                streams.append(
+                    {
+                        "label": stream.get("label", ""),
+                        "url": s_url,
+                        "height": stream.get("height", 0),
+                    }
+                )
+
         return self.get_response_object(
             obj={
                 "url": url,
+                "streams": streams,
                 "name": file.name,
                 "mime_type": file.preview_mime_type or mime_type,
                 "size": file.size,
