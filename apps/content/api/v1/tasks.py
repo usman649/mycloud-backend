@@ -354,7 +354,7 @@ def _build_ffmpeg_video_preview_command(
         "-nostdin",
         "-hide_banner",
         "-threads",
-        "2",
+        "1",
         "-i",
         source_path,
         "-map",
@@ -475,7 +475,7 @@ def generate_image_preview(self, file_id: str):
         _remove_file_safely(preview_path)
 
 
-@shared_task(bind=True, max_retries=3)
+@shared_task(bind=True, max_retries=3, rate_limit="6/m")
 def generate_video_thumbnail(self, file_id: str):
     file_obj = _get_file(file_id)
     if not file_obj or not _is_video(file_obj) or not file_obj.minio_path:
@@ -524,7 +524,7 @@ def generate_video_thumbnail(self, file_id: str):
         _remove_file_safely(thumb_path)
 
 
-@shared_task(bind=True, max_retries=2)
+@shared_task(bind=True, max_retries=2, rate_limit="4/m")
 def generate_video_preview_mp4(self, file_id: str):
     file_obj = _get_file(file_id)
     if not file_obj or not _is_video(file_obj):
