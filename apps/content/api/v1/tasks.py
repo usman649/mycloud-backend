@@ -4,7 +4,7 @@ import logging
 import os
 import subprocess
 import tempfile
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from celery import shared_task
 from django.conf import settings
@@ -34,7 +34,7 @@ BROWSER_SUPPORTED_VIDEO_MIME_TYPES = {
     "video/ogg",
 }
 
-Image.MAX_IMAGE_PIXELS = 500_000_000
+Image.MAX_IMAGE_PIXELS = 178_000_000  # ~13,000 x 13,000 — safe limit
 
 
 ### HELPER FUNCTIONS
@@ -278,7 +278,7 @@ def _process_image_to_preview_webp(source_path: str, output_path: str) -> None:
             output_path,
             format="WEBP",
             quality=IMAGE_PREVIEW_QUALITY,
-            method=6,
+            method=4,  # was 6 — method=4 is much faster with negligible quality loss
             optimize=True,
         )
 
@@ -353,8 +353,6 @@ def _build_ffmpeg_video_preview_command(
         "-y",
         "-nostdin",
         "-hide_banner",
-        "-threads",
-        "1",
         "-i",
         source_path,
         "-map",
@@ -393,6 +391,29 @@ def _build_ffmpeg_video_preview_command(
     return cmd
 
 
+def _build_ffmpeg_thumbnail_command(
+    source_path: str,
+    thumb_path: str,
+) -> list[str]:
+    return [
+        "ffmpeg",
+        "-y",
+        "-nostdin",
+        "-hide_banner",
+        "-ss",
+        "00:00:01",
+        "-i",
+        source_path,
+        "-vframes",
+        "1",
+        "-vf",
+        "scale=400:400:force_original_aspect_ratio=increase,crop=400:400",
+        "-q:v",
+        "4",
+        thumb_path,
+    ]
+
+
 def _run_subprocess(cmd: list[str], timeout: int | None = None) -> None:
     subprocess.run(
         cmd,
@@ -403,52 +424,51 @@ def _run_subprocess(cmd: list[str], timeout: int | None = None) -> None:
     )
 
 
-### TASKS
+### PIPELINE TASKS — download file ONCE, do all processing, then cleanup
 
 
 @shared_task(bind=True, max_retries=3)
-def generate_image_thumbnail(self, file_id: str):
+def process_image_pipeline(self, file_id: str):
+    """
+    Single pipeline task for images: downloads the file ONCE from MinIO,
+    then does all processing (EXIF extraction + thumbnail + preview).
+    """
     file_obj = _get_file(file_id)
     if not file_obj or not _is_image(file_obj) or not file_obj.minio_path:
         return
 
     source_path = _create_temp_file(".img")
     thumb_path = _create_temp_file(".jpg")
-
-    try:
-        _download_from_minio(file_obj.minio_path, source_path)
-        _process_image_to_400x400_jpeg(source_path, thumb_path)
-        thumbnail_minio_path = _upload_thumbnail_to_minio(file_obj, thumb_path)
-        _update_thumbnail_path(file_id, thumbnail_minio_path)
-    except UnidentifiedImageError as exc:
-        raise self.retry(
-            exc=Exception(f"Unsupported or broken image file: {exc}"),
-            countdown=10,
-        ) from exc
-    except Exception as exc:
-        raise self.retry(exc=exc, countdown=10) from exc
-    finally:
-        _remove_file_safely(source_path)
-        _remove_file_safely(thumb_path)
-
-
-@shared_task(bind=True, max_retries=3)
-def generate_image_preview(self, file_id: str):
-    file_obj = _get_file(file_id)
-    if not file_obj or not _is_image(file_obj):
-        return
-
-    if not file_obj.minio_path:
-        _set_preview_failed(file_id)
-        return
-
-    source_path = _create_temp_file(".img")
     preview_path = _create_temp_file(".webp")
 
     _set_preview_processing(file_id)
 
     try:
+        # === ONE download from MinIO ===
         _download_from_minio(file_obj.minio_path, source_path)
+
+        # Step 1: Extract EXIF captured_at
+        try:
+            captured_at = _extract_image_captured_at(source_path)
+            _update_captured_at(file_id, captured_at)
+        except Exception:
+            logger.exception(
+                "Failed to extract captured_at for image file_id=%s",
+                file_id,
+            )
+
+        # Step 2: Generate thumbnail (400x400 JPEG)
+        try:
+            _process_image_to_400x400_jpeg(source_path, thumb_path)
+            thumbnail_minio_path = _upload_thumbnail_to_minio(file_obj, thumb_path)
+            _update_thumbnail_path(file_id, thumbnail_minio_path)
+        except Exception:
+            logger.exception(
+                "Failed to generate thumbnail for image file_id=%s",
+                file_id,
+            )
+
+        # Step 3: Generate preview (WebP)
         _process_image_to_preview_webp(source_path, preview_path)
         preview_minio_path = _upload_image_preview_to_minio(file_obj, preview_path)
         _set_preview_completed(
@@ -472,60 +492,16 @@ def generate_image_preview(self, file_id: str):
         raise self.retry(exc=exc, countdown=10) from exc
     finally:
         _remove_file_safely(source_path)
+        _remove_file_safely(thumb_path)
         _remove_file_safely(preview_path)
 
 
-@shared_task(bind=True, max_retries=3, rate_limit="6/m")
-def generate_video_thumbnail(self, file_id: str):
-    file_obj = _get_file(file_id)
-    if not file_obj or not _is_video(file_obj) or not file_obj.minio_path:
-        return
-
-    thumb_path = _create_temp_file(".jpg")
-
-    try:
-        video_url = minio_client.presigned_get_object(
-            bucket_name=settings.MINIO_BUCKET,
-            object_name=file_obj.minio_path,
-            expires=timedelta(minutes=30),
-        )
-
-        _run_subprocess(
-            [
-                "ffmpeg",
-                "-y",
-                "-nostdin",
-                "-hide_banner",
-                "-ss",
-                "00:00:01",
-                "-i",
-                video_url,
-                "-vframes",
-                "1",
-                "-vf",
-                "scale=400:400:force_original_aspect_ratio=increase,crop=400:400",
-                "-q:v",
-                "4",
-                thumb_path,
-            ]
-        )
-
-        thumbnail_minio_path = _upload_thumbnail_to_minio(file_obj, thumb_path)
-        _update_thumbnail_path(file_id, thumbnail_minio_path)
-    except subprocess.CalledProcessError as exc:
-        error_message = exc.stderr[:2000] if exc.stderr else str(exc)
-        raise self.retry(
-            exc=Exception(f"FFmpeg thumbnail generation failed: {error_message}"),
-            countdown=10,
-        ) from exc
-    except Exception as exc:
-        raise self.retry(exc=exc, countdown=10) from exc
-    finally:
-        _remove_file_safely(thumb_path)
-
-
-@shared_task(bind=True, max_retries=2, rate_limit="4/m")
-def generate_video_preview_mp4(self, file_id: str):
+@shared_task(bind=True, max_retries=2, rate_limit="3/m")
+def process_video_pipeline(self, file_id: str):
+    """
+    Single pipeline task for videos: downloads the file ONCE from MinIO,
+    then does all processing (metadata + thumbnail + preview transcoding).
+    """
     file_obj = _get_file(file_id)
     if not file_obj or not _is_video(file_obj):
         return
@@ -535,15 +511,42 @@ def generate_video_preview_mp4(self, file_id: str):
         return
 
     source_path = _create_temp_file(".video")
+    thumb_path = _create_temp_file(".jpg")
     preview_path = _create_temp_file(".mp4")
     timeout = None
 
     _set_preview_processing(file_id)
 
     try:
+        # === ONE download from MinIO ===
         _download_from_minio(file_obj.minio_path, source_path)
 
+        # Step 1: Probe media metadata
         probe = _probe_media(source_path)
+
+        # Step 2: Extract captured_at from metadata
+        try:
+            captured_at = _extract_video_captured_at_from_probe(probe)
+            _update_captured_at(file_id, captured_at)
+        except Exception:
+            logger.exception(
+                "Failed to extract captured_at for video file_id=%s",
+                file_id,
+            )
+
+        # Step 3: Generate thumbnail from local file (no presigned URL needed)
+        try:
+            cmd = _build_ffmpeg_thumbnail_command(source_path, thumb_path)
+            _run_subprocess(cmd)
+            thumbnail_minio_path = _upload_thumbnail_to_minio(file_obj, thumb_path)
+            _update_thumbnail_path(file_id, thumbnail_minio_path)
+        except Exception:
+            logger.exception(
+                "Failed to generate thumbnail for video file_id=%s",
+                file_id,
+            )
+
+        # Step 4: Generate preview (transcode to MP4 if needed)
         video_stream = _get_video_stream(probe)
         if not video_stream:
             raise ValueError("Video stream not found")
@@ -614,41 +617,5 @@ def generate_video_preview_mp4(self, file_id: str):
         raise self.retry(exc=exc, countdown=10) from exc
     finally:
         _remove_file_safely(source_path)
+        _remove_file_safely(thumb_path)
         _remove_file_safely(preview_path)
-
-
-@shared_task(bind=True, max_retries=2)
-def extract_media_captured_at(self, file_id: str):
-    file_obj = _get_file(file_id)
-    if not file_obj:
-        return
-
-    if not (_is_image(file_obj) or _is_video(file_obj)):
-        return
-
-    if not file_obj.minio_path:
-        return
-
-    suffix = ".img" if _is_image(file_obj) else ".video"
-    source_path = _create_temp_file(suffix)
-
-    try:
-        _download_from_minio(file_obj.minio_path, source_path)
-
-        if _is_image(file_obj):
-            captured_at = _extract_image_captured_at(source_path)
-        else:
-            probe = _probe_media(source_path)
-            captured_at = _extract_video_captured_at_from_probe(probe)
-
-        _update_captured_at(file_id, captured_at)
-
-    except Exception as exc:
-        logger.exception(
-            "Failed to extract captured_at for file_id=%s: %s",
-            file_id,
-            exc,
-        )
-        raise self.retry(exc=exc, countdown=10) from exc
-    finally:
-        _remove_file_safely(source_path)
