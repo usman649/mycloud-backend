@@ -1,3 +1,4 @@
+import hashlib
 import uuid
 
 from django.db import models
@@ -134,9 +135,16 @@ class File(CreatedUpdatedAbstractModel):
     preview_mime_type = models.CharField(max_length=255, blank=True, default="")
     preview_type = models.CharField(max_length=20, blank=True, default="")
     preview_meta = models.JSONField(default=dict, blank=True)
+    file_hash = models.CharField(max_length=64, blank=True, default="")
 
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        if not self.file_hash and self.name and self.size:
+            raw = f"{self.name}:{self.size}:{self.mime_type}"
+            self.file_hash = hashlib.sha256(raw.encode()).hexdigest()
+        super().save(*args, **kwargs)
 
     def check_access(self, user):
         file_share = self.shares.filter(shared_with=user).first()

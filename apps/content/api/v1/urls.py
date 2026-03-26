@@ -166,4 +166,9 @@ urlpatterns = [
         views.GalleryAPIView.as_view(),
         name="gallery",
     ),
+    path(
+        "files/check-duplicate/",
+        views.FilesCheckDuplicateAPIView.as_view(),
+        name="files-check-duplicate",
+    ),
 ]

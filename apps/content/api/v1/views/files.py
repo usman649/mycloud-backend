@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 from apps.content.api.v1.controllers.files import (
     FileDownloadController,
     FilePreviewController,
+    FilesCheckDuplicateController,
     GalleryController,
     RecentFilesController,
     TusWebhookController,
@@ -93,3 +94,15 @@ class GalleryAPIView(APIView):
     )
     def get(self, request, *args, **kwargs):
         return GalleryController(request=request).execute()
+
+
+class FilesCheckDuplicateAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @auto_schema(
+        controller_map={200: FilesCheckDuplicateController},
+        tags=["File"],
+        operation_description="API to check for duplicates files",
+    )
+    def post(self, request, *args, **kwargs):
+        return FilesCheckDuplicateController(request=request).execute()
