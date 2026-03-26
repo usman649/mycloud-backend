@@ -13,11 +13,8 @@ from apps.content.api.v1.serializers.files import (
     FileSerializer,
 )
 from apps.content.api.v1.tasks import (
-    extract_media_captured_at,
-    generate_image_preview,
-    generate_image_thumbnail,
-    generate_video_preview_mp4,
-    generate_video_thumbnail,
+    process_image_pipeline,
+    process_video_pipeline,
 )
 from apps.content.minio_service import minio_client
 from apps.content.models import File
@@ -123,9 +120,7 @@ class TusWebhookController(BaseController):
                 preview_type="",
                 preview_meta={},
             )
-            extract_media_captured_at.delay(str(file.id))
-            generate_video_thumbnail.delay(str(file.id))
-            generate_video_preview_mp4.delay(str(file.id))
+            process_video_pipeline.delay(str(file.id))
 
         elif mime_type.startswith("image/"):
             File.objects.filter(id=file.id).update(
@@ -135,9 +130,7 @@ class TusWebhookController(BaseController):
                 preview_type="",
                 preview_meta={},
             )
-            extract_media_captured_at.delay(str(file.id))
-            generate_image_thumbnail.delay(str(file.id))
-            generate_image_preview.delay(str(file.id))
+            process_image_pipeline.delay(str(file.id))
 
         else:
             File.objects.filter(id=file.id).update(
