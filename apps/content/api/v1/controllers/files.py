@@ -1,3 +1,4 @@
+import hashlib
 from datetime import timedelta
 
 from django.conf import settings
@@ -7,6 +8,8 @@ from apps.authentication.models import User
 from apps.content.api.v1.serializers.files import (
     FileDownloadSerializer,
     FilePreviewSerializer,
+    FilesCheckDuplicateResponseSerializer,
+    FilesCheckDuplicateSerializer,
     FileSerializer,
 )
 from apps.content.api.v1.tasks import (
@@ -322,3 +325,38 @@ class GalleryController(BaseController):
             owner=self.request.user, upload_status=File.UploadStatus.COMPLETED
         ).order_by("-captured_at")
         return self.get_paginated_response(files, context={"request": self.request})
+
+
+class FilesCheckDuplicateController(BaseController):
+    response_serializer_class = FilesCheckDuplicateResponseSerializer
+    serializer_class = FilesCheckDuplicateSerializer
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(data=self.request.data)
+        serializer.is_valid(raise_exception=True)
+        files_data = serializer.validated_data.get("files")
+
+        hashes = [
+            hashlib.sha256(
+                f"{file_data['name']}:{file_data['size']}:{file_data['type']}".encode()
+            ).hexdigest()
+            for file_data in files_data
+        ]
+
+        existing_hashes = set(
+            File.objects.filter(
+                owner=self.request.user,
+                file_hash__in=hashes,
+                upload_status=File.UploadStatus.COMPLETED,
+            ).values_list("file_hash", flat=True)
+        )
+
+        results = [
+            {
+                "uuid": file_data.get("uuid"),
+                "is_duplicate": hash in existing_hashes,
+            }
+            for file_data, hash in zip(files_data, hashes, strict=False)
+        ]
+
+        return self.get_response(results, many=True, context={"request": self.request})

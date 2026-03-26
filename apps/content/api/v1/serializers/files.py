@@ -67,3 +67,19 @@ class FileInfoSerializer(serializers.Serializer):
     size = serializers.IntegerField()
     created_at = serializers.DateTimeField()
     captured_at = serializers.DateTimeField()
+
+
+class FileItemSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    size = serializers.IntegerField()
+    type = serializers.CharField()
+    uuid = serializers.UUIDField()
+
+
+class FilesCheckDuplicateSerializer(serializers.Serializer):
+    files = FileItemSerializer(many=True)
+
+
+class FilesCheckDuplicateResponseSerializer(serializers.Serializer):
+    uuid = serializers.UUIDField()
+    is_duplicate = serializers.BooleanField()
