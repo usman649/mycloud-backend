@@ -1,0 +1,46 @@
+import os
+
+import requests
+
+from apps.core.exceptions import IncorrectPhoneNumberException
+
+
+def authenticate():
+    response = requests.post(
+        f"{os.getenv('ESKIZ_BASE_URL', '')}/auth/login",
+        data={
+            "email": os.getenv("ESKIZ_EMAIL", ""),
+            "password": os.getenv("ESKIZ_PASSWORD", ""),
+        },
+    )
+    response.raise_for_status()
+    return response.json()["data"]["token"]
+
+
+def send_sms(phone, code):
+    token = authenticate()
+
+    phone = phone.strip().lstrip("+")
+    if phone.startswith("998") and len(phone) == 12 and phone.isdigit():
+        pass
+    elif len(phone) == 9 and phone.isdigit():
+        phone = "998" + phone
+    else:
+        raise IncorrectPhoneNumberException(
+            "Phone must be in +998XXXXXXXXX or 998XXXXXXXXX format"
+        )
+
+    headers = {"Authorization": f"Bearer {token}"}
+    data = {
+        "mobile_phone": phone,
+        "message": f"""MyCloud platformasida
+        ro‘yxatdan o'tish uchun tasdiqlash kodi: {code}""",
+        "from": "4546",
+    }
+
+    response = requests.post(
+        f"{os.getenv('ESKIZ_BASE_URL')}/message/sms/send", headers=headers, data=data
+    )
+    response.raise_for_status()
+
+    return response.json()
