@@ -7,6 +7,9 @@ from apps.authentication.api.v1.controllers.auth import (
     RefreshTokenController,
     UserLoginController,
     UserMeController,
+    UserPasswordForgotController,
+    UserPasswordResendController,
+    UserPasswordResetController,
     UserRegisterController,
     UserUpdateController,
 )
@@ -104,3 +107,39 @@ class UserUpdateAPIView(APIViewObject):
     )
     def patch(self, request, *args, **kwargs):
         return UserUpdateController(request=request).execute()
+
+
+class UserPasswordForgotAPIView(APIView):
+    permission_classes = [AllowAny]
+
+    @auto_schema(
+        controller_map={200: UserPasswordForgotController},
+        tags=["User"],
+        operation_description="API to resend otp code for restarting password",
+    )
+    def post(self, request, *args, **kwargs):
+        return UserPasswordForgotController(request=request).execute()
+
+
+class UserPasswordResetAPIView(APIView):
+    permission_classes = [AllowAny]
+
+    @auto_schema(
+        controller_map={200: UserPasswordResetController},
+        tags=["User"],
+        operation_description="API to restart password after verifying otp code",
+    )
+    def patch(self, request, *args, **kwargs):
+        return UserPasswordResetController(request=request).execute()
+
+
+class UserPasswordResendAPIView(APIView):
+    permission_classes = [AllowAny]
+
+    @auto_schema(
+        controller_map={200: UserPasswordResendController},
+        tags=["User"],
+        operation_description="Resend OTP to the user's phone number.",
+    )
+    def post(self, request, *args, **kwargs):
+        return UserPasswordResendController(request=request).execute()

@@ -296,3 +296,12 @@ class PermissionAlreadyRequested(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+
+class IncorrectPhoneNumberException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Phone must be in +998XXXXXXXXX or 998XXXXXXXXX format"
+    default_message_key = "incorrect_phone_number"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)

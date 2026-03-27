@@ -125,3 +125,10 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
         instance.save()
         return instance
+
+
+class UserPasswordResetSerializer(serializers.Serializer):
+    otp_key = serializers.CharField()
+    otp_code = serializers.IntegerField()
+    password = serializers.CharField()
+    confirm_password = serializers.CharField()

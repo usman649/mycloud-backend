@@ -14,4 +14,19 @@ urlpatterns = [
     ),
     path("users/me/", views.UserMeView.as_view(), name="users-me"),
     path("users/<int:id>/", views.UserUpdateAPIView.as_view(), name="users-update"),
+    path(
+        "users/password/forgot/",
+        views.UserPasswordForgotAPIView.as_view(),
+        name="user-password-forgot",
+    ),
+    path(
+        "users/password/reset/",
+        views.UserPasswordResetAPIView.as_view(),
+        name="user-password-reset",
+    ),
+    path(
+        "users/password/resend/",
+        views.UserPasswordResendAPIView.as_view(),
+        name="user-password-resend",
+    ),
 ]

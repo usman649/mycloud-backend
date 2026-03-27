@@ -11,10 +11,12 @@ from apps.authentication.api.v1.serializers.user import (
     RegisterSerializer,
     UserLoginSerializer,
     UserMeSerializer,
+    UserPasswordResetSerializer,
     UserSerializer,
     UserUpdateSerializer,
 )
 from apps.authentication.models import User
+from apps.authentication.utils.eskiz import send_sms
 from apps.authentication.utils.otp import (
     generate_and_store_otp,
     resend_otp,
@@ -25,6 +27,7 @@ from apps.core.controllers import BaseController, BaseCRUDController
 from apps.core.exceptions import (
     InvalidAuthCredentialsException,
     ObjectNotFoundException,
+    PasswordsDontMatchException,
     UserAlreadyExistsException,
 )
 from apps.storage.models import UserStorage
@@ -55,6 +58,7 @@ class UserRegisterController(BaseController):
             f"\nexpires: {expires_at}"
         )
         send_notification(message)
+        send_sms(user.phone_number, otp_code)
         return otp_key
 
     def _execute(self, *args, **kwargs):
@@ -151,6 +155,7 @@ class OTPResendController(BaseController):
             f"\nexpires: {expires_at}"
         )
         send_notification(message)
+        send_sms(user.phone_number, otp_code)
 
         return self.get_response_object(
             obj={"result": {"otp_key": otp_key}}, context={"request": self.request}
@@ -226,3 +231,96 @@ class UserUpdateController(BaseCRUDController):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         return self.get_response_object(user, context={"request": self.request})
+
+
+class UserPasswordForgotController(BaseController):
+    serializer_class = OTPResendSerializer
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(
+            data=self.request.data, context={"request": self.request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        phone_number = serializer.validated_data.get("phone_number")
+        user = User.objects.filter(phone_number=phone_number, verified=True).first()
+        if not user:
+            raise ObjectNotFoundException(message="User not found")
+
+        otp_code, otp_key, expires_at = resend_otp(user.id)
+
+        message = (
+            f"Project: MyCloud"
+            f"\nuser: {user.id}"
+            f"\nphone_number: {user.phone_number}"
+            f"\ncode: {otp_code}"
+            f"\notp_key: {otp_key}"
+            f"\nexpires: {expires_at}"
+        )
+        send_notification(message)
+        send_sms(user.phone_number, otp_code)
+
+        return self.get_response_object(
+            obj={"result": {"otp_key": otp_key}}, context={"request": self.request}
+        )
+
+
+class UserPasswordResetController(BaseController):
+    serializer_class = UserPasswordResetSerializer
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(
+            data=self.request.data, context={"request": self.request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        otp_key = serializer.validated_data.get("otp_key")
+        otp_code = serializer.validated_data.get("otp_code")
+        password = serializer.validated_data.get("password")
+        confirm_password = serializer.validated_data.get("confirm_password")
+
+        if password != confirm_password:
+            raise PasswordsDontMatchException("Passwords do not match.")
+
+        user_id = verify_and_delete_otp(otp_key, otp_code)
+
+        user = User.objects.filter(id=user_id).first()
+        if not user:
+            raise ObjectNotFoundException(message="User not found.")
+
+        user.set_password(password)
+        user.save(update_fields=["password"])
+
+        return self.get_response_object(user, context={"request": self.request})
+
+
+class UserPasswordResendController(BaseController):
+    serializer_class = OTPResendSerializer
+
+    def _execute(self, *args, **kwargs):
+        serializer = self.serializer_class(
+            data=self.request.data, context={"request": self.request}
+        )
+        serializer.is_valid(raise_exception=True)
+
+        phone_number = serializer.validated_data.get("phone_number")
+        user = User.objects.filter(phone_number=phone_number, verified=True).first()
+        if not user:
+            raise ObjectNotFoundException(message="User not found")
+
+        otp_code, otp_key, expires_at = resend_otp(user.id)
+
+        message = (
+            f"Project: MyCloud"
+            f"\nuser: {user.id}"
+            f"\nphone_number: {user.phone_number}"
+            f"\ncode: {otp_code}"
+            f"\notp_key: {otp_key}"
+            f"\nexpires: {expires_at}"
+        )
+        send_notification(message)
+        send_sms(user.phone_number, otp_code)
+
+        return self.get_response_object(
+            obj={"result": {"otp_key": otp_key}}, context={"request": self.request}
+        )
