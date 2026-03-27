@@ -25,11 +25,8 @@ IMAGE_PREVIEW_QUALITY = 85
 IMAGE_PREVIEW_CONTENT_TYPE = "image/webp"
 
 QUALITY_PROFILES = [
-    {"label": "1080p", "height": 1080, "bitrate": "4000k", "audio": "192k"},
     {"label": "720p", "height": 720, "bitrate": "2500k", "audio": "128k"},
-    {"label": "480p", "height": 480, "bitrate": "1000k", "audio": "128k"},
-    {"label": "360p", "height": 360, "bitrate": "600k", "audio": "96k"},
-    {"label": "240p", "height": 240, "bitrate": "300k", "audio": "64k"},
+    {"label": "540p", "height": 540, "bitrate": "1500k", "audio": "128k"},
 ]
 
 VIDEO_PREVIEW_MIME_TYPE = "video/mp4"
@@ -336,7 +333,7 @@ def _has_audio_stream(probe: dict) -> bool:
 
 
 def _should_generate_video_preview(mime_type: str, source_height: int) -> bool:
-    return mime_type not in BROWSER_SUPPORTED_VIDEO_MIME_TYPES or source_height > 240
+    return mime_type not in BROWSER_SUPPORTED_VIDEO_MIME_TYPES or source_height > 540
 
 
 def _build_ffmpeg_multi_quality_command(
@@ -374,7 +371,7 @@ def _build_ffmpeg_multi_quality_command(
                 "-c:v",
                 "libx264",
                 "-preset",
-                "fast",
+                "veryfast",
                 "-crf",
                 "28",
                 "-maxrate",
