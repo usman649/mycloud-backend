@@ -348,7 +348,7 @@ def _build_ffmpeg_multi_quality_command(
         "-nostdin",
         "-hide_banner",
         "-threads",
-        "2",
+        "8",
         "-i",
         source_path,
     ]
@@ -371,7 +371,7 @@ def _build_ffmpeg_multi_quality_command(
                 "-c:v",
                 "libx264",
                 "-preset",
-                "veryfast",
+                "ultrafast",
                 "-crf",
                 "28",
                 "-maxrate",
