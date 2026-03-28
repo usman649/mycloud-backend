@@ -120,7 +120,8 @@ class TusWebhookController(BaseController):
                 preview_type="",
                 preview_meta={},
             )
-            process_video_pipeline.delay(str(file.id))
+            queue_name = "light" if file.size < 52428800 else "heavy"
+            process_video_pipeline.apply_async(args=[str(file.id)], queue=queue_name)
 
         elif mime_type.startswith("image/"):
             File.objects.filter(id=file.id).update(
@@ -265,9 +266,17 @@ class FilePreviewController(BaseCRUDController):
             File.PreviewStatus.PENDING,
             File.PreviewStatus.PROCESSING,
         ]:
+            fallback_url = None
+            if file.minio_path:
+                fallback_url = minio_client.presigned_get_object(
+                    bucket_name=settings.MINIO_BUCKET,
+                    object_name=file.minio_path,
+                    expires=timedelta(hours=1),
+                )
+
             return self.get_response_object(
                 obj={
-                    "url": None,
+                    "url": fallback_url,
                     "streams": [],
                     "name": file.name,
                     "mime_type": file.preview_mime_type or mime_type,
