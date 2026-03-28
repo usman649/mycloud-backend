@@ -6,6 +6,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.authentication.api.v1.business_logic.user_manager import UserManager
 from apps.authentication.api.v1.serializers.user import (
     OTPResendSerializer,
+    OTPResponseSerializer,
     OTPSerializer,
     RefreshTokenSerializer,
     RegisterSerializer,
@@ -18,10 +19,12 @@ from apps.authentication.api.v1.serializers.user import (
 from apps.authentication.models import User
 from apps.authentication.utils.eskiz import send_sms
 from apps.authentication.utils.otp import (
+    delete_otp,
     generate_and_store_otp,
     resend_otp,
     send_notification,
     verify_and_delete_otp,
+    verify_otp,
 )
 from apps.core.controllers import BaseController, BaseCRUDController
 from apps.core.exceptions import (
@@ -114,7 +117,7 @@ class OTPVerifyController(BaseController):
         user.verified = True
         user.save(update_fields=["verified"])
 
-        UserStorage.objects.create(user=user)
+        UserStorage.objects.get_or_create(user=user)
 
         refresh = RefreshToken.for_user(user)
         access_token = str(refresh.access_token)
@@ -275,14 +278,13 @@ class UserPasswordResetController(BaseController):
         serializer.is_valid(raise_exception=True)
 
         otp_key = serializer.validated_data.get("otp_key")
-        otp_code = serializer.validated_data.get("otp_code")
         password = serializer.validated_data.get("password")
         confirm_password = serializer.validated_data.get("confirm_password")
 
         if password != confirm_password:
             raise PasswordsDontMatchException("Passwords do not match.")
 
-        user_id = verify_and_delete_otp(otp_key, otp_code)
+        user_id = delete_otp(otp_key)
 
         user = User.objects.filter(id=user_id).first()
         if not user:
@@ -291,10 +293,11 @@ class UserPasswordResetController(BaseController):
         user.set_password(password)
         user.save(update_fields=["password"])
 
-        return self.get_response_object(user, context={"request": self.request})
+        return self.get_response_object(context={"request": self.request})
 
 
 class UserPasswordResendController(BaseController):
+    response_serializer_class = OTPResponseSerializer
     serializer_class = OTPResendSerializer
 
     def _execute(self, *args, **kwargs):
@@ -322,5 +325,30 @@ class UserPasswordResendController(BaseController):
         send_sms(user.phone_number, otp_code)
 
         return self.get_response_object(
-            obj={"result": {"otp_key": otp_key}}, context={"request": self.request}
+            obj={"otp_key": otp_key}, context={"request": self.request}
+        )
+
+
+class UserPasswordVerifyController(BaseController):
+    response_serializer_class = OTPResponseSerializer
+    serializer_class = OTPSerializer
+
+    def _execute(self, *args, **kwargs):
+        data = self.request.data
+        serializer = self.serializer_class(data=data, context={"request": self.request})
+        serializer.is_valid(raise_exception=True)
+
+        otp_key = serializer.validated_data.get("otp_key")
+        otp_code = serializer.validated_data.get("otp_code")
+
+        verify_otp(
+            otp_key=otp_key,
+            entered_otp=otp_code,
+        )
+
+        return self.get_response_object(
+            obj={
+                "otp_key": otp_key,
+            },
+            context={"request": self.request},
         )

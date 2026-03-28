@@ -10,6 +10,7 @@ from apps.authentication.api.v1.controllers.auth import (
     UserPasswordForgotController,
     UserPasswordResendController,
     UserPasswordResetController,
+    UserPasswordVerifyController,
     UserRegisterController,
     UserUpdateController,
 )
@@ -143,3 +144,17 @@ class UserPasswordResendAPIView(APIView):
     )
     def post(self, request, *args, **kwargs):
         return UserPasswordResendController(request=request).execute()
+
+
+class UserPasswordVerifyAPIView(APIView):
+    permission_classes = [AllowAny]
+
+    @auto_schema(
+        controller_map={200: UserPasswordVerifyController},
+        tags=["User"],
+        operation_description="Verify the OTP sent to the user's phone number."
+        " This endpoint should be called after forgot password to verify"
+        " the user's phone number with otp.",
+    )
+    def post(self, request, *args, **kwargs):
+        return UserPasswordVerifyController(request=request).execute()

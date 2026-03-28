@@ -143,3 +143,45 @@ def verify_and_delete_otp(otp_key, entered_otp):
     redis_client.delete(f"otp_key:{user_id}")
 
     return user_id
+
+
+def verify_otp(otp_key, entered_otp):
+    stored_data = redis_client.get(f"otp:{otp_key}")
+    if not stored_data:
+        raise ObjectNotFoundException(message="OTP key not found.")
+
+    data = json.loads(stored_data)
+    otp_code = data["otp_code"]
+    count_attempts = data.get("count_attempts", 0)
+
+    if count_attempts > 2:
+        raise TryAgainException(
+            message="You have reached the 3 number of OTP verification attempts."
+            " Please request a new OTP."
+        )
+
+    data["count_attempts"] = count_attempts + 1
+    ttl = redis_client.ttl(f"otp:{otp_key}")
+    redis_client.setex(f"otp:{otp_key}", ttl, json.dumps(data))
+
+    if ttl <= 0:
+        raise InvalidObjectException(
+            message="OTP has expired. Please request a new OTP."
+        )
+
+    if otp_code != entered_otp:
+        raise InvalidAuthCredentialsException(message="Incorrect OTP code.")
+
+
+def delete_otp(otp_key):
+    stored_data = redis_client.get(f"otp:{otp_key}")
+    if not stored_data:
+        raise ObjectNotFoundException(message="OTP key not found.")
+
+    data = json.loads(stored_data)
+    user_id = data["user_id"]
+
+    redis_client.delete(f"otp:{otp_key}")
+    redis_client.delete(f"otp_key:{user_id}")
+
+    return user_id
