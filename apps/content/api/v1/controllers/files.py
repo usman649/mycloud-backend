@@ -163,6 +163,14 @@ class TusWebhookController(BaseController):
         hook_name = data.get("Type")
         event = data.get("Event", {})
         upload = event.get("Upload", {})
+
+        if upload.get("IsPartial"):
+            return self.get_response_object(
+                obj={"message": "Partial chunks ignored."},
+                status_code=200,
+                context={"request": self.request},
+            )
+
         tus_id = upload.get("ID")
         metadata = upload.get("MetaData", {})
 
