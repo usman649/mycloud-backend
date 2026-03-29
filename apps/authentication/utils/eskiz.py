@@ -18,6 +18,7 @@ def authenticate():
 
 
 def send_sms(phone, code):
+    c = str(code)
     token = authenticate()
 
     phone = phone.strip().lstrip("+")
@@ -33,8 +34,8 @@ def send_sms(phone, code):
     headers = {"Authorization": f"Bearer {token}"}
     data = {
         "mobile_phone": phone,
-        "message": f"""MyCloud platformasida
-        ro‘yxatdan o'tish uchun tasdiqlash kodi: {code}""",
+        "message": "MyCloud platformasida ro‘yxatdan o'tish uchun tasdiqlash kodi: "
+        + c,
         "from": "4546",
     }
 

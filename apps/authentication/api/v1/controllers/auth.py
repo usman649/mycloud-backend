@@ -31,6 +31,9 @@ from apps.core.exceptions import (
     UserAlreadyExistsException,
 )
 from apps.storage.models import UserStorage
+from config import settings
+
+NOTIFICATION_TYPE = settings.NOTIFICATION_TYPE
 
 
 class UserMeController(BaseCRUDController):
@@ -57,8 +60,10 @@ class UserRegisterController(BaseController):
             f"\notp_key: {otp_key}"
             f"\nexpires: {expires_at}"
         )
-        send_notification(message)
-        send_sms(user.phone_number, otp_code)
+        if NOTIFICATION_TYPE == "SMS":
+            send_sms(user.phone_number, otp_code)
+        else:
+            send_notification(message)
         return otp_key
 
     def _execute(self, *args, **kwargs):
@@ -154,8 +159,10 @@ class OTPResendController(BaseController):
             f"\notp_key: {otp_key}"
             f"\nexpires: {expires_at}"
         )
-        send_notification(message)
-        send_sms(user.phone_number, otp_code)
+        if NOTIFICATION_TYPE == "SMS":
+            send_sms(user.phone_number, otp_code)
+        else:
+            send_notification(message)
 
         return self.get_response_object(
             obj={"result": {"otp_key": otp_key}}, context={"request": self.request}
@@ -257,8 +264,10 @@ class UserPasswordForgotController(BaseController):
             f"\notp_key: {otp_key}"
             f"\nexpires: {expires_at}"
         )
-        send_notification(message)
-        send_sms(user.phone_number, otp_code)
+        if NOTIFICATION_TYPE == "SMS":
+            send_sms(user.phone_number, otp_code)
+        else:
+            send_notification(message)
 
         return self.get_response_object(
             obj={"result": {"otp_key": otp_key}}, context={"request": self.request}
@@ -318,8 +327,10 @@ class UserPasswordResendController(BaseController):
             f"\notp_key: {otp_key}"
             f"\nexpires: {expires_at}"
         )
-        send_notification(message)
-        send_sms(user.phone_number, otp_code)
+        if NOTIFICATION_TYPE == "SMS":
+            send_sms(user.phone_number, otp_code)
+        else:
+            send_notification(message)
 
         return self.get_response_object(
             obj={"result": {"otp_key": otp_key}}, context={"request": self.request}
