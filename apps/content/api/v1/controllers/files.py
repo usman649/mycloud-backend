@@ -249,6 +249,18 @@ class FilePreviewController(BaseCRUDController):
         super().__init__(request)
         self.file_obj = file_obj
 
+    def _build_presigned_url(self, object_name: str | None):
+        if not object_name:
+            return None
+
+        return minio_client.presigned_get_object(
+            bucket_name=settings.MINIO_BUCKET,
+            object_name=object_name,
+            expires=timedelta(
+                hours=getattr(settings, "MINIO_PREVIEW_URL_EXPIRY_HOURS", 1)
+            ),
+        )
+
     def get(self, *args, **kwargs):
         file = File.objects.filter(id=self.file_obj.id).first()
         if not file:
@@ -258,7 +270,6 @@ class FilePreviewController(BaseCRUDController):
             raise ObjectNotFoundException("File upload is not completed yet")
 
         mime_type = file.mime_type or ""
-
         if not (mime_type.startswith("image/") or mime_type.startswith("video/")):
             raise ObjectNotFoundException("Preview is not supported for this file")
 
@@ -266,13 +277,7 @@ class FilePreviewController(BaseCRUDController):
             File.PreviewStatus.PENDING,
             File.PreviewStatus.PROCESSING,
         ]:
-            fallback_url = None
-            if file.minio_path:
-                fallback_url = minio_client.presigned_get_object(
-                    bucket_name=settings.MINIO_BUCKET,
-                    object_name=file.minio_path,
-                    expires=timedelta(hours=1),
-                )
+            fallback_url = self._build_presigned_url(file.minio_path)
 
             return self.get_response_object(
                 obj={
@@ -307,32 +312,12 @@ class FilePreviewController(BaseCRUDController):
                 context={"request": self.request},
             )
 
-        url = minio_client.presigned_get_object(
-            bucket_name=settings.MINIO_BUCKET,
-            object_name=file.preview_path,
-            expires=timedelta(hours=1),
-        )
-
-        streams = []
-        if file.preview_meta and "streams" in file.preview_meta:
-            for stream in file.preview_meta["streams"]:
-                s_url = minio_client.presigned_get_object(
-                    bucket_name=settings.MINIO_BUCKET,
-                    object_name=stream["path"],
-                    expires=timedelta(hours=1),
-                )
-                streams.append(
-                    {
-                        "label": stream.get("label", ""),
-                        "url": s_url,
-                        "height": stream.get("height", 0),
-                    }
-                )
+        url = self._build_presigned_url(file.preview_path)
 
         return self.get_response_object(
             obj={
                 "url": url,
-                "streams": streams,
+                "streams": [],
                 "name": file.name,
                 "mime_type": file.preview_mime_type or mime_type,
                 "size": file.size,
