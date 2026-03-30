@@ -2,10 +2,9 @@ import contextlib
 import json
 import logging
 import os
-import shutil
 import subprocess
 import tempfile
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from celery import shared_task
 from django.conf import settings
@@ -24,89 +23,16 @@ IMAGE_PREVIEW_MAX_SIZE = (2560, 2560)
 IMAGE_PREVIEW_QUALITY = 85
 IMAGE_PREVIEW_CONTENT_TYPE = "image/webp"
 
-QUALITY_PROFILES = [
-    {"label": "720p", "height": 720, "bitrate": "2500k", "audio": "128k"},
-    {"label": "540p", "height": 540, "bitrate": "1500k", "audio": "128k"},
-]
-
-VIDEO_PREVIEW_MIME_TYPE = "video/mp4"
-
 EXIF_TAGS = {v: k for k, v in ExifTags.TAGS.items()}
 
-BROWSER_SUPPORTED_VIDEO_MIME_TYPES = {
-    "video/mp4",
-    "video/webm",
-    "video/ogg",
-}
-
-Image.MAX_IMAGE_PIXELS = 178_000_000  # ~13,000 x 13,000 — safe limit
+Image.MAX_IMAGE_PIXELS = 178_000_000
 
 
-### HELPER FUNCTIONS
+# =========================================================
+# Generic helpers
+# =========================================================
 
 
-# Captured_at
-def _parse_exif_datetime(value: str):
-    if not value:
-        return None
-
-    try:
-        dt = datetime.strptime(value, "%Y:%m:%d %H:%M:%S")
-        return dt.replace(tzinfo=UTC)
-    except Exception:
-        return None
-
-
-def _parse_iso_datetime(value: str):
-    if not value:
-        return None
-
-    try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except Exception:
-        return None
-
-
-def _extract_image_captured_at(source_path: str):
-    with Image.open(source_path) as img:
-        exif = img.getexif()
-        if not exif:
-            return None
-
-        for field_name in ("DateTimeOriginal", "DateTimeDigitized", "DateTime"):
-            tag_id = EXIF_TAGS.get(field_name)
-            if not tag_id:
-                continue
-
-            value = exif.get(tag_id)
-            captured_at = _parse_exif_datetime(value)
-            if captured_at:
-                return captured_at
-
-    return None
-
-
-def _extract_video_captured_at_from_probe(probe: dict):
-    format_tags = probe.get("format", {}).get("tags", {})
-    captured_at = _parse_iso_datetime(format_tags.get("creation_time"))
-    if captured_at:
-        return captured_at
-
-    for stream in probe.get("streams", []):
-        stream_tags = stream.get("tags", {})
-        captured_at = _parse_iso_datetime(stream_tags.get("creation_time"))
-        if captured_at:
-            return captured_at
-
-    return None
-
-
-def _update_captured_at(file_id: str, captured_at) -> None:
-    if captured_at:
-        File.objects.filter(id=file_id).update(captured_at=captured_at)
-
-
-# Thumbnail and preview
 def _get_file(file_id: str) -> File | None:
     return File.objects.filter(id=file_id).first()
 
@@ -128,10 +54,6 @@ def _build_image_preview_path(file_obj: File) -> str:
     return f"previews/images/{file_obj.id}.webp"
 
 
-def _build_video_preview_path(file_obj: File) -> str:
-    return f"previews/videos/{file_obj.id}.mp4"
-
-
 def _remove_file_safely(path: str | None) -> None:
     if path and os.path.exists(path):
         with contextlib.suppress(OSError):
@@ -151,12 +73,17 @@ def _download_from_minio(object_name: str, target_path: str) -> None:
     )
 
 
-def _get_video_duration(probe: dict) -> float:
-    value = probe.get("format", {}).get("duration")
-    try:
-        return float(value)
-    except (TypeError, ValueError):
-        return 0.0
+def _get_presigned_get_url(object_name: str, expires_minutes: int | None = None) -> str:
+    expires_minutes = expires_minutes or getattr(
+        settings,
+        "MINIO_INTERNAL_PRESIGNED_URL_EXPIRES_MINUTES",
+        30,
+    )
+    return minio_client.presigned_get_object(
+        bucket_name=settings.MINIO_BUCKET,
+        object_name=object_name,
+        expires=timedelta(minutes=expires_minutes),
+    )
 
 
 def _upload_file_to_minio(
@@ -193,18 +120,13 @@ def _upload_image_preview_to_minio(file_obj: File, preview_path: str) -> str:
     return object_name
 
 
-def _upload_video_preview_to_minio(file_obj: File, preview_path: str) -> str:
-    object_name = _build_video_preview_path(file_obj)
-    _upload_file_to_minio(
-        object_name=object_name,
-        file_path=preview_path,
-        content_type=VIDEO_PREVIEW_MIME_TYPE,
-    )
-    return object_name
-
-
 def _update_thumbnail_path(file_id: str, thumbnail_minio_path: str) -> None:
     File.objects.filter(id=file_id).update(thumbnail_path=thumbnail_minio_path)
+
+
+def _update_captured_at(file_id: str, captured_at: datetime | None) -> None:
+    if captured_at:
+        File.objects.filter(id=file_id).update(captured_at=captured_at)
 
 
 def _set_preview_processing(file_id: str) -> None:
@@ -233,6 +155,74 @@ def _set_preview_completed(
         preview_type=preview_type,
         preview_meta=preview_meta or {},
     )
+
+
+# =========================================================
+# Datetime extraction
+# =========================================================
+
+
+def _parse_exif_datetime(value: str | None) -> datetime | None:
+    if not value:
+        return None
+
+    try:
+        dt = datetime.strptime(value, "%Y:%m:%d %H:%M:%S")
+        return dt.replace(tzinfo=UTC)
+    except Exception:
+        return None
+
+
+def _parse_iso_datetime(value: str | None) -> datetime | None:
+    if not value:
+        return None
+
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=UTC)
+        return dt.astimezone(UTC)
+    except Exception:
+        return None
+
+
+def _extract_image_captured_at(source_path: str) -> datetime | None:
+    with Image.open(source_path) as img:
+        exif = img.getexif()
+        if not exif:
+            return None
+
+        for field_name in ("DateTimeOriginal", "DateTimeDigitized", "DateTime"):
+            tag_id = EXIF_TAGS.get(field_name)
+            if not tag_id:
+                continue
+
+            value = exif.get(tag_id)
+            captured_at = _parse_exif_datetime(value)
+            if captured_at:
+                return captured_at
+
+    return None
+
+
+def _extract_video_captured_at_from_probe(probe: dict) -> datetime | None:
+    format_tags = probe.get("format", {}).get("tags", {})
+    captured_at = _parse_iso_datetime(format_tags.get("creation_time"))
+    if captured_at:
+        return captured_at
+
+    for stream in probe.get("streams", []):
+        stream_tags = stream.get("tags", {})
+        captured_at = _parse_iso_datetime(stream_tags.get("creation_time"))
+        if captured_at:
+            return captured_at
+
+    return None
+
+
+# =========================================================
+# Image processing
+# =========================================================
 
 
 def _flatten_to_rgb(img: Image.Image) -> Image.Image:
@@ -283,12 +273,17 @@ def _process_image_to_preview_webp(source_path: str, output_path: str) -> None:
             output_path,
             format="WEBP",
             quality=IMAGE_PREVIEW_QUALITY,
-            method=4,  # was 6 — method=4 is much faster with negligible quality loss
+            method=4,
             optimize=True,
         )
 
 
-def _probe_media(source_path: str) -> dict:
+# =========================================================
+# ffprobe / ffmpeg
+# =========================================================
+
+
+def _probe_media(source: str) -> dict:
     result = subprocess.run(
         [
             "ffprobe",
@@ -298,7 +293,7 @@ def _probe_media(source_path: str) -> dict:
             "-show_format",
             "-print_format",
             "json",
-            source_path,
+            source,
         ],
         check=True,
         capture_output=True,
@@ -321,108 +316,26 @@ def _get_video_stream(probe: dict) -> dict | None:
 def _get_video_dimensions(video_stream: dict) -> tuple[int, int]:
     width = int(video_stream.get("width") or 0)
     height = int(video_stream.get("height") or 0)
+
     if not width or not height:
         raise ValueError("Invalid source resolution")
+
     return width, height
 
 
-def _has_audio_stream(probe: dict) -> bool:
-    return any(
-        stream.get("codec_type") == "audio" for stream in probe.get("streams", [])
-    )
-
-
-def _should_generate_video_preview(mime_type: str, source_height: int) -> bool:
-    return mime_type not in BROWSER_SUPPORTED_VIDEO_MIME_TYPES or source_height > 540
-
-
-def _build_ffmpeg_multi_quality_command(
-    source_path: str,
-    output_dir: str,
-    source_height: int,
-    has_audio: bool,
-) -> tuple[list[str], list[dict]]:
-    cmd = [
-        "ffmpeg",
-        "-y",
-        "-nostdin",
-        "-hide_banner",
-        "-threads",
-        "2",
-        "-i",
-        source_path,
-    ]
-
-    active_profiles = [q for q in QUALITY_PROFILES if q["height"] <= source_height]
-    if not active_profiles:
-        active_profiles = [QUALITY_PROFILES[-1]]
-
-    outputs = []
-    for q in active_profiles:
-        output_path = os.path.join(output_dir, f"{q['label']}.mp4")
-        scale = f"scale=-2:{q['height']}:force_original_aspect_ratio=decrease"
-
-        cmd.extend(
-            [
-                "-map",
-                "0:v:0",
-                "-vf",
-                f"{scale},fps=24",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "veryfast",
-                "-crf",
-                "28",
-                "-maxrate",
-                q["bitrate"],
-                "-bufsize",
-                str(int(q["bitrate"].replace("k", "")) * 2) + "k",
-                "-pix_fmt",
-                "yuv420p",
-                "-movflags",
-                "+faststart",
-            ]
-        )
-
-        if has_audio:
-            cmd.extend(
-                [
-                    "-map",
-                    "0:a:0?",
-                    "-c:a",
-                    "aac",
-                    "-b:a",
-                    q["audio"],
-                    "-ac",
-                    "2",
-                ]
-            )
-        else:
-            cmd.append("-an")
-
-        cmd.append(output_path)
-        outputs.append(
-            {"label": q["label"], "height": q["height"], "path": output_path}
-        )
-
-    return cmd, outputs
-
-
-def _build_ffmpeg_thumbnail_command(
-    source_path: str,
-    thumb_path: str,
-) -> list[str]:
+def _build_ffmpeg_thumbnail_command(source: str, thumb_path: str) -> list[str]:
     return [
         "ffmpeg",
         "-y",
         "-nostdin",
         "-hide_banner",
+        "-threads",
+        "1",
         "-ss",
-        "00:00:01",
+        "00:00:02",
         "-i",
-        source_path,
-        "-vframes",
+        source,
+        "-frames:v",
         "1",
         "-vf",
         "scale=400:400:force_original_aspect_ratio=increase,crop=400:400",
@@ -442,15 +355,21 @@ def _run_subprocess(cmd: list[str], timeout: int | None = None) -> None:
     )
 
 
-### PIPELINE TASKS — download file ONCE, do all processing, then cleanup
+# =========================================================
+# Tasks
+# =========================================================
 
 
-@shared_task(bind=True, max_retries=3)
+@shared_task(
+    bind=True,
+    max_retries=3,
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_jitter=True,
+    retry_kwargs={"countdown": 10},
+    queue="light",
+)
 def process_image_pipeline(self, file_id: str):
-    """
-    Single pipeline task for images: downloads the file ONCE from MinIO,
-    then does all processing (EXIF extraction + thumbnail + preview).
-    """
     file_obj = _get_file(file_id)
     if not file_obj or not _is_image(file_obj) or not file_obj.minio_path:
         return
@@ -462,10 +381,8 @@ def process_image_pipeline(self, file_id: str):
     _set_preview_processing(file_id)
 
     try:
-        # === ONE download from MinIO ===
         _download_from_minio(file_obj.minio_path, source_path)
 
-        # Step 1: Extract EXIF captured_at
         try:
             captured_at = _extract_image_captured_at(source_path)
             _update_captured_at(file_id, captured_at)
@@ -475,7 +392,6 @@ def process_image_pipeline(self, file_id: str):
                 file_id,
             )
 
-        # Step 2: Generate thumbnail (400x400 JPEG)
         try:
             _process_image_to_400x400_jpeg(source_path, thumb_path)
             thumbnail_minio_path = _upload_thumbnail_to_minio(file_obj, thumb_path)
@@ -486,9 +402,9 @@ def process_image_pipeline(self, file_id: str):
                 file_id,
             )
 
-        # Step 3: Generate preview (WebP)
         _process_image_to_preview_webp(source_path, preview_path)
         preview_minio_path = _upload_image_preview_to_minio(file_obj, preview_path)
+
         _set_preview_completed(
             file_id=file_id,
             preview_path=preview_minio_path,
@@ -499,50 +415,50 @@ def process_image_pipeline(self, file_id: str):
                 "format": "webp",
             },
         )
-    except UnidentifiedImageError as exc:
+
+    except UnidentifiedImageError:
         _set_preview_failed(file_id)
-        raise self.retry(
-            exc=Exception(f"Unsupported or broken image file: {exc}"),
-            countdown=10,
-        ) from exc
-    except Exception as exc:
+        logger.exception("Unsupported or broken image file_id=%s", file_id)
+        raise
+    except Exception:
         _set_preview_failed(file_id)
-        raise self.retry(exc=exc, countdown=10) from exc
+        logger.exception("Image pipeline failed for file_id=%s", file_id)
+        raise
     finally:
         _remove_file_safely(source_path)
         _remove_file_safely(thumb_path)
         _remove_file_safely(preview_path)
 
 
-@shared_task(bind=True, max_retries=2, rate_limit="3/m")
+@shared_task(
+    bind=True,
+    max_retries=2,
+    autoretry_for=(Exception,),
+    retry_backoff=True,
+    retry_jitter=True,
+    retry_kwargs={"countdown": 10},
+    rate_limit="12/m",
+    queue="video",
+)
 def process_video_pipeline(self, file_id: str):
-    """
-    Single pipeline task for videos: downloads the file ONCE from MinIO,
-    then does all processing (metadata + thumbnail + preview transcoding).
-    """
     file_obj = _get_file(file_id)
-    if not file_obj or not _is_video(file_obj):
+    if not file_obj or not _is_video(file_obj) or not file_obj.minio_path:
         return
 
-    if not file_obj.minio_path:
-        _set_preview_failed(file_id)
-        return
-
-    source_path = _create_temp_file(".video")
     thumb_path = _create_temp_file(".jpg")
-    temp_dir = None
-    timeout = None
-
     _set_preview_processing(file_id)
 
     try:
-        # === ONE download from MinIO ===
-        _download_from_minio(file_obj.minio_path, source_path)
+        source_url = _get_presigned_get_url(file_obj.minio_path)
 
-        # Step 1: Probe media metadata
-        probe = _probe_media(source_path)
+        probe = _probe_media(source_url)
 
-        # Step 2: Extract captured_at from metadata
+        video_stream = _get_video_stream(probe)
+        if not video_stream:
+            raise ValueError("Video stream not found")
+
+        source_width, source_height = _get_video_dimensions(video_stream)
+
         try:
             captured_at = _extract_video_captured_at_from_probe(probe)
             _update_captured_at(file_id, captured_at)
@@ -552,10 +468,9 @@ def process_video_pipeline(self, file_id: str):
                 file_id,
             )
 
-        # Step 3: Generate thumbnail from local file (no presigned URL needed)
         try:
-            cmd = _build_ffmpeg_thumbnail_command(source_path, thumb_path)
-            _run_subprocess(cmd)
+            cmd = _build_ffmpeg_thumbnail_command(source_url, thumb_path)
+            _run_subprocess(cmd, timeout=180)
             thumbnail_minio_path = _upload_thumbnail_to_minio(file_obj, thumb_path)
             _update_thumbnail_path(file_id, thumbnail_minio_path)
         except Exception:
@@ -564,88 +479,21 @@ def process_video_pipeline(self, file_id: str):
                 file_id,
             )
 
-        # Step 4: Generate preview (transcode to MP4 if needed)
-        video_stream = _get_video_stream(probe)
-        if not video_stream:
-            raise ValueError("Video stream not found")
-
-        source_width, source_height = _get_video_dimensions(video_stream)
-
-        if not _should_generate_video_preview(file_obj.mime_type or "", source_height):
-            _set_preview_completed(
-                file_id=file_id,
-                preview_path=file_obj.minio_path,
-                preview_mime_type=file_obj.mime_type,
-                preview_type="video",
-                preview_meta={
-                    "source": "original",
-                    "source_width": source_width,
-                    "source_height": source_height,
-                },
-            )
-            return
-
-        has_audio = _has_audio_stream(probe)
-        temp_dir = tempfile.mkdtemp()
-
-        cmd, outputs = _build_ffmpeg_multi_quality_command(
-            source_path=source_path,
-            output_dir=temp_dir,
-            source_height=source_height,
-            has_audio=has_audio,
-        )
-
-        duration = _get_video_duration(probe)
-        timeout = max(1200, int(duration * 10))
-        timeout = min(timeout, 12 * 60 * 60)
-
-        _run_subprocess(cmd, timeout=timeout)
-
-        streams_meta = []
-        for out in outputs:
-            object_name = f"previews/videos/{file_obj.id}_{out['label']}.mp4"
-            _upload_file_to_minio(
-                object_name=object_name,
-                file_path=out["path"],
-                content_type=VIDEO_PREVIEW_MIME_TYPE,
-            )
-            streams_meta.append(
-                {"label": out["label"], "path": object_name, "height": out["height"]}
-            )
-
-        highest_quality_path = streams_meta[0]["path"]
-
         _set_preview_completed(
             file_id=file_id,
-            preview_path=highest_quality_path,
-            preview_mime_type=VIDEO_PREVIEW_MIME_TYPE,
+            preview_path=file_obj.minio_path,
+            preview_mime_type=file_obj.mime_type or "video/mp4",
             preview_type="video",
             preview_meta={
-                "source": "generated",
-                "format": "multi_mp4",
+                "source": "original",
                 "source_width": source_width,
                 "source_height": source_height,
-                "streams": streams_meta,
             },
         )
-    except subprocess.TimeoutExpired as exc:
+
+    except Exception:
         _set_preview_failed(file_id)
-        logger.exception(
-            "FFmpeg MP4 preview generation timed out for file_id=%s after %s seconds",
-            file_id,
-            timeout,
-        )
-        raise self.retry(
-            exc=Exception(
-                f"FFmpeg MP4 preview generation timed out after {timeout} seconds"
-            ),
-            countdown=10,
-        ) from exc
-    except Exception as exc:
-        _set_preview_failed(file_id)
-        raise self.retry(exc=exc, countdown=10) from exc
+        logger.exception("Video pipeline failed for file_id=%s", file_id)
+        raise
     finally:
-        _remove_file_safely(source_path)
         _remove_file_safely(thumb_path)
-        if temp_dir and os.path.exists(temp_dir):
-            shutil.rmtree(temp_dir, ignore_errors=True)

@@ -60,6 +60,8 @@ CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = ["x-api-key", "content-type", "Authorization"]
 
+CSRF_TRUSTED_ORIGINS = os.getenv("TRUSTED_HOSTS", "127.0.0.1").split(",")
+
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
@@ -215,22 +217,37 @@ MINIO_BUCKET = os.getenv('MINIO_BUCKET')
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", default="redis://localhost:6379/0")
-CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", default="redis://localhost:6379/0")
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
+
+CELERY_RESULT_BACKEND = None
 
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_TIMEZONE = TIME_ZONE
 
-INSTALLED_APPS += ["django_celery_results"]
-CELERY_RESULT_BACKEND = "django-db"
-CELERY_CACHE_BACKEND = "django-cache"
-
+# Reliability
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 
-CELERY_TASK_TIME_LIMIT = 14400
-CELERY_TASK_SOFT_TIME_LIMIT = 13800
-CELERY_WORKER_CONCURRENCY = 2
+# Time limits
+CELERY_TASK_TIME_LIMIT = 60 * 60       # 1 hour
+CELERY_TASK_SOFT_TIME_LIMIT = 55 * 60  # 55 minutes
+
+# Queue routing (optional but clean)
+CELERY_TASK_ROUTES = {
+    "apps.content.tasks.process_image_pipeline": {"queue": "light"},
+    "apps.content.tasks.process_video_pipeline": {"queue": "video"},
+}
+
+# Presigned URL configs
+MINIO_PREVIEW_URL_EXPIRY_HOURS = int(
+    os.getenv("MINIO_PREVIEW_URL_EXPIRY_HOURS", "1")
+)
+
+MINIO_INTERNAL_PRESIGNED_URL_EXPIRES_MINUTES = int(
+    os.getenv("MINIO_INTERNAL_PRESIGNED_URL_EXPIRES_MINUTES", "30")
+)
+
+NOTIFICATION_TYPE = os.getenv("NOTIFICATION_TYPE", "TG")
