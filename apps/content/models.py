@@ -17,6 +17,7 @@ class Folder(CreatedUpdatedAbstractModel):
         "self", on_delete=models.CASCADE, related_name="children", null=True, blank=True
     )
     tree_path = models.TextField(blank=True, default="")
+    is_sync = models.BooleanField(default=False)
 
     def __str__(self):
         return self.name

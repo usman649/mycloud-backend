@@ -20,6 +20,7 @@ from apps.core.exceptions import (
     FolderCanNotBeMovedIntoItselfException,
     FolderNotFoundException,
     FolderNotMoveException,
+    FolderSyncAlreadyExistsException,
     TypeShouldBeFolderOrFileException,
 )
 
@@ -70,6 +71,15 @@ class FolderCreateListController(FolderListFilterMixin, BaseCRUDController):
     def post(self, *args, **kwargs):
         serializer = self.serializer_class(data=self.request.data)
         serializer.is_valid(raise_exception=True)
+
+        user = self.request.user
+        is_sync = serializer.validated_data.get("is_sync")
+
+        folder = Folder.objects.filter(owner=user, is_sync=True).first()
+
+        if folder and is_sync is True:
+            raise FolderSyncAlreadyExistsException("Sync folder already exists")
+
         folder = serializer.save(owner=self.request.user)
 
         return self.get_response_object(

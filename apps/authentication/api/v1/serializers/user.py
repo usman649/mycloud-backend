@@ -129,6 +129,9 @@ class UserUpdateSerializer(serializers.ModelSerializer):
 
 class UserPasswordResetSerializer(serializers.Serializer):
     otp_key = serializers.CharField()
-    otp_code = serializers.IntegerField()
     password = serializers.CharField()
     confirm_password = serializers.CharField()
+
+
+class OTPResponseSerializer(serializers.Serializer):
+    otp_key = serializers.CharField()

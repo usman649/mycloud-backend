@@ -29,4 +29,9 @@ urlpatterns = [
         views.UserPasswordResendAPIView.as_view(),
         name="user-password-resend",
     ),
+    path(
+        "users/password/verify/",
+        views.UserPasswordVerifyAPIView.as_view(),
+        name="user-password-verify",
+    ),
 ]

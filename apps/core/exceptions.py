@@ -305,3 +305,12 @@ class IncorrectPhoneNumberException(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+
+class FolderSyncAlreadyExistsException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Sync folder already exists"
+    default_message_key = "sync_folder_already_exists"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
