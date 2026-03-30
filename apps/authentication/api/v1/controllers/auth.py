@@ -268,7 +268,8 @@ class UserPasswordForgotController(BaseController):
             f"\nexpires: {expires_at}"
         )
         if NOTIFICATION_TYPE == "SMS":
-            send_sms(user.phone_number, otp_code)
+            is_reset = True
+            send_sms(user.phone_number, otp_code, is_reset)
         else:
             send_notification(message)
 
@@ -331,7 +332,8 @@ class UserPasswordResendController(BaseController):
             f"\nexpires: {expires_at}"
         )
         if NOTIFICATION_TYPE == "SMS":
-            send_sms(user.phone_number, otp_code)
+            is_reset = True
+            send_sms(user.phone_number, otp_code, is_reset)
         else:
             send_notification(message)
 
