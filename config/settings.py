@@ -60,7 +60,7 @@ CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = ["x-api-key", "content-type", "Authorization"]
 
-CSRF_TRUSTED_ORIGINS = os.getenv("TRUSTED_HOSTS", "127.0.0.1").split(",")
+CSRF_TRUSTED_ORIGINS = os.getenv("TRUSTED_HOSTS", "http://127.0.0.1").split(",")
 
 TEMPLATES = [
     {

@@ -17,7 +17,7 @@ def authenticate():
     return response.json()["data"]["token"]
 
 
-def send_sms(phone, code):
+def send_sms(phone, code, is_reset=False):
     c = str(code)
     token = authenticate()
 
@@ -32,12 +32,20 @@ def send_sms(phone, code):
         )
 
     headers = {"Authorization": f"Bearer {token}"}
-    data = {
-        "mobile_phone": phone,
-        "message": "MyCloud platformasida ro‘yxatdan o'tish uchun tasdiqlash kodi: "
-        + c,
-        "from": "4546",
-    }
+    if is_reset is False:
+        data = {
+            "mobile_phone": phone,
+            "message": "MyCloud platformasida ro‘yxatdan o'tish uchun tasdiqlash kodi: "
+            + c,
+            "from": "4546",
+        }
+    else:
+        data = {
+            "mobile_phone": phone,
+            "message": "MyCloud platformasida parolni tiklash uchun tasdiqlash kodi: "
+            + c,
+            "from": "4546",
+        }
 
     response = requests.post(
         f"{os.getenv('ESKIZ_BASE_URL')}/message/sms/send", headers=headers, data=data
