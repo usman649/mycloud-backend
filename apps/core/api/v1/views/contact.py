@@ -2,7 +2,7 @@ from rest_framework.views import APIView
 from apps.core.swagger import auto_schema
 from apps.core.api.v1.controllers.contact import (
     ContactController,
-    PriceController,
+    PlanController,
 )
 
 class ContactAPIView(APIView):
@@ -14,11 +14,11 @@ class ContactAPIView(APIView):
     def post(self, request, *args, **kwargs):
         return ContactController(request=request).execute()
 
-class PriceAPIView(APIView):
+class PlanAPIView(APIView):
     @auto_schema(
-        controller_map={200:PriceController},
+        controller_map={200:PlanController},
         tags=['Landing'],
         operation_description="Price list",
     )
     def get(self, request, *args, **kwargs):
-        return PriceController(request=request).execute()
+        return PlanController(request=request).execute()

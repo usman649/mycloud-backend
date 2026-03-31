@@ -9,8 +9,8 @@ urlpatterns = [
         name="contact"
     ),
     path(
-        'price/',
-        views.PriceAPIView.as_view(),
-        name="price"
+        'plan/',
+        views.PlanAPIView.as_view(),
+        name="plan"
     )
 ]

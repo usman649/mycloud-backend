@@ -1,8 +1,8 @@
 from rest_framework import serializers
 from apps.core.models import (
-    Price,
-    PriceDescription,
     Contact,
+    Plan,
+    PlanItem
 )
 
 class ContactSerializer(serializers.ModelSerializer):
@@ -15,23 +15,23 @@ class ContactSerializer(serializers.ModelSerializer):
             'message',
         ]
 
-class PriceSerializer(serializers.ModelSerializer):
+class PlanSerializer(serializers.ModelSerializer):
     class Meta:
-        model = Price
+        model = Plan
         fields = [
             'id',
-            'number',
             'name',
+            'price',
             'status',
         ]
 
-class PriceDescriptionSerializer(serializers.ModelSerializer):
-    price = PriceSerializer(read_only=True)
+class PlanItemSerializer(serializers.ModelSerializer):
+    plan = PlanSerializer(read_only=True)
     name = serializers.SerializerMethodField()
     class Meta:
-        model = PriceDescription
+        model = PlanItem
         fields = [
-            'price',
+            'plan',
             'name',
         ]
     def get_name(self, obj):

@@ -161,16 +161,11 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = "ru-ru"
 
-
-def get_text(x):
-    return x
-
-
-LANGUAGES = {
-    "ru": get_text("Russian"),
-    "en": get_text("English"),
-    "uz":get_text("Uzbek")
-}
+LANGUAGES = (
+    ("ru", "Russian"),
+    ("en", "English"),
+    ("uz", "Uzbek"),
+)
 
 MODELTRANSLATION_DEFAULT_LANGUAGE = "ru"
 MODELTRANSLATION_LANGUAGES = ("en", "ru","uz")

@@ -1,12 +1,12 @@
 from apps.core.models import (
-    Price,
-    PriceDescription,
+    Plan,
     Contact,
+    PlanItem
 )
 from apps.core.api.v1.serializers.contact import (
     ContactSerializer,
-    PriceSerializer,
-    PriceDescriptionSerializer
+    PlanSerializer,
+    PlanItemSerializer
 )
 from apps.core.controllers import BaseCRUDController
 from rest_framework import status
@@ -29,14 +29,14 @@ class ContactController(BaseCRUDController):
         )
 
 
-class PriceController(BaseCRUDController):
-    serializer_class = PriceDescriptionSerializer
-    response_serializer_class = PriceDescriptionSerializer
+class PlanController(BaseCRUDController):
+    serializer_class = PlanItemSerializer
+    response_serializer_class = PlanItemSerializer
 
     def get(self,*args,**kwargs):
-        price = PriceDescription.objects.all()
+        plan = PlanItem.objects.all()
         return self.get_response(
-            price,
+            plan,
             many=True,
             status_code=status.HTTP_200_OK,
             context={'request': self.request}

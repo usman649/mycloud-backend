@@ -1,12 +1,12 @@
 from modeltranslation.translator import  TranslationOptions,translator
-from apps.core.models import PriceDescription,Price
+from apps.core.models import PlanItem,Plan
 
-class PriceTranslationOptions(TranslationOptions):
+class PlanTranslationOptions(TranslationOptions):
     fields = ('name',)
 
-translator.register(Price,PriceTranslationOptions)
+translator.register(Plan,PlanTranslationOptions)
 
-class PriceDescriptionTranslationOptions(TranslationOptions):
+class PlanItemTranslationOptions(TranslationOptions):
     fields = ('name',)
 
-translator.register(PriceDescription,PriceDescriptionTranslationOptions)
+translator.register(PlanItem,PlanItemTranslationOptions)
