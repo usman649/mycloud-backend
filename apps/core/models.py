@@ -6,6 +6,7 @@ class Price(CreatedUpdatedAbstractModel):
         FREE = "free", "Free"
         MONTHLY = "monthly", "Monthly"
         YEARLY = "yearly", "Yearly"
+        LIFETIME = "lifetime", "Lifetime"
     name = models.CharField(max_length=500,null=True)
     number = models.FloatField()
     status = models.CharField(choices=Status.choices,max_length=20,null=True)
