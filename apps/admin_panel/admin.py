@@ -114,8 +114,8 @@ class PlanAdmin(admin.ModelAdmin):
 class PlanItemAdmin(admin.ModelAdmin):
     list_display = (
         "id",
-        "name",
+        "feature",
         "plan"
     )
-    search_fields = ("name", "plan")
-    list_filter = ("name",)
+    search_fields = ("feature", "plan")
+    list_filter = ("feature",)

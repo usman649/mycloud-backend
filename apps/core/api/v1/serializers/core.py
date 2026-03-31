@@ -22,19 +22,20 @@ class PlanSerializer(serializers.ModelSerializer):
             "name",
             "price",
             "status",
+            "storage"
         ]
 
 
 class PlanItemSerializer(serializers.ModelSerializer):
     plan = PlanSerializer(read_only=True)
-    name = serializers.SerializerMethodField()
+    feature = serializers.SerializerMethodField()
 
     class Meta:
         model = PlanItem
         fields = [
             "plan",
-            "name",
+            "feature",
         ]
 
-    def get_name(self, obj):
-        return [obj.name]
+    def get_feature(self, obj):
+        return [obj.feature]
