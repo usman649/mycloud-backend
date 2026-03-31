@@ -20,7 +20,7 @@ class Plan(CreatedUpdatedAbstractModel):
         ordering = ["-created_at"]
 
 class PlanItem(CreatedUpdatedAbstractModel):
-    plan = models.ForeignKey("core.Plan", on_delete=models.CASCADE)
+    plan = models.ForeignKey("core.Plan", on_delete=models.CASCADE,related_name="items")
     feature = models.CharField(max_length=500)
 
     def __str__(self):
