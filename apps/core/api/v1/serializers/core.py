@@ -13,8 +13,16 @@ class ContactSerializer(serializers.ModelSerializer):
             "message",
         ]
 
+class PlanItemSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PlanItem
+        fields = [
+            "id",
+            "feature",
+        ]
 
 class PlanSerializer(serializers.ModelSerializer):
+    features = PlanItemSerializer(many=True,read_only=True,source="items")
     class Meta:
         model = Plan
         fields = [
@@ -22,19 +30,10 @@ class PlanSerializer(serializers.ModelSerializer):
             "name",
             "price",
             "status",
+            "storage",
+            "features",
         ]
 
 
-class PlanItemSerializer(serializers.ModelSerializer):
-    plan = PlanSerializer(read_only=True)
-    name = serializers.SerializerMethodField()
 
-    class Meta:
-        model = PlanItem
-        fields = [
-            "plan",
-            "name",
-        ]
 
-    def get_name(self, obj):
-        return [obj.name]

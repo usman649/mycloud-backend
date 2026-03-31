@@ -1,8 +1,8 @@
 from rest_framework import status
 
-from apps.core.api.v1.serializers.core import ContactSerializer, PlanItemSerializer
+from apps.core.api.v1.serializers.core import ContactSerializer, PlanSerializer
 from apps.core.controllers import BaseCRUDController
-from apps.core.models import PlanItem
+from apps.core.models import Plan
 
 
 class ContactController(BaseCRUDController):
@@ -24,11 +24,11 @@ class ContactController(BaseCRUDController):
 
 
 class PlanController(BaseCRUDController):
-    serializer_class = PlanItemSerializer
-    response_serializer_class = PlanItemSerializer
+    serializer_class = PlanSerializer
+    response_serializer_class = PlanSerializer
 
     def get(self, *args, **kwargs):
-        plan = PlanItem.objects.all()
+        plan = Plan.objects.all()
         return self.get_response(
             plan,
             many=True,

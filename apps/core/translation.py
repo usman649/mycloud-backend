@@ -7,6 +7,6 @@ class PlanTranslationOptions(TranslationOptions):
 translator.register(Plan,PlanTranslationOptions)
 
 class PlanItemTranslationOptions(TranslationOptions):
-    fields = ('name',)
+    fields = ('feature',)
 
 translator.register(PlanItem,PlanItemTranslationOptions)
