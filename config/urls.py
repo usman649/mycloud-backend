@@ -28,6 +28,7 @@ urlpatterns = [
     path("api/", include("apps.authentication.api.urls")),
     path("api/", include("apps.content.api.urls")),
     path("api/", include("apps.storage.api.urls")),
+    path("api/", include("apps.core.api.urls")),
     re_path(r"static/(?P<path>.*)$", serve, {"document_root": settings.STATIC_ROOT}),
     re_path(r"media/(?P<path>.*)$", serve, {"document_root": settings.MEDIA_ROOT}),
 ]

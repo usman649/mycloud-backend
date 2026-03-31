@@ -12,7 +12,11 @@ from apps.content.models import (
     ShareRequestPermission,
 )
 from apps.storage.models import UserStorage
-
+from apps.core.models import (
+    Price,
+    PriceDescription,
+    Contact,
+)
 
 @admin.register(FileShare)
 class FileShareAdmin(admin.ModelAdmin):
@@ -84,3 +88,33 @@ class ShareRequestAdmin(admin.ModelAdmin):
     list_filter = ("owner",)
 
     inlines = [ShareRequestItemInline, ShareRequestPermissionInline]
+
+@admin.register(Price)
+class PriceAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "number",
+        "name",
+        "status"
+    )
+    search_fields = ("number","name")
+    list_filter = ("number","name","status")
+
+@admin.register(PriceDescription)
+class PriceDescriptionAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "price",
+        "name"
+    )
+    search_fields = ("name",)
+    list_filter = ("name",)
+
+@admin.register(Contact)
+class ContactAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "email",
+        "theme",
+        "message"
+    )
