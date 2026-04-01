@@ -8,5 +8,5 @@ class UserStorage(CreatedUpdatedAbstractModel):
         "authentication.User", on_delete=models.CASCADE, related_name="storage"
     )
 
-    storage_limit = models.BigIntegerField(default=20 * 1024**3)  # 100GB
+    storage_limit = models.BigIntegerField(default=10 * 1024**3)  # 100GB
     used_storage = models.BigIntegerField(default=0)
