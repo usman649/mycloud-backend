@@ -17,6 +17,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     image = models.FileField(upload_to="users/images/", blank=True, null=True)
     password = models.CharField()
     verified = models.BooleanField(default=False)
+    is_blocked = models.BooleanField(default=False)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True, null=True)
     updated_at = models.DateTimeField(auto_now=True, null=True)

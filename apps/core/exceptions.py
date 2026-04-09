@@ -314,3 +314,7 @@ class FolderSyncAlreadyExistsException(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+
+class SubscriptionError(Exception):
+    pass

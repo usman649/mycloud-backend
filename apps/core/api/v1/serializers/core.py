@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from apps.core.models import Contact, Plan, PlanItem
+from apps.core.models import Contact
 
 
 class ContactSerializer(serializers.ModelSerializer):
@@ -12,28 +12,3 @@ class ContactSerializer(serializers.ModelSerializer):
             "theme",
             "message",
         ]
-
-class PlanItemSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = PlanItem
-        fields = [
-            "id",
-            "feature",
-        ]
-
-class PlanSerializer(serializers.ModelSerializer):
-    features = PlanItemSerializer(many=True,read_only=True,source="items")
-    class Meta:
-        model = Plan
-        fields = [
-            "id",
-            "name",
-            "price",
-            "status",
-            "storage",
-            "features",
-        ]
-
-
-
-

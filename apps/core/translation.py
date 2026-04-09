@@ -1,12 +1,17 @@
-from modeltranslation.translator import  TranslationOptions,translator
-from apps.core.models import PlanItem,Plan
+from modeltranslation.translator import TranslationOptions, translator
+
+from apps.storage.models import Plan, PlanItem
+
 
 class PlanTranslationOptions(TranslationOptions):
-    fields = ('name',)
+    fields = ("name",)
 
-translator.register(Plan,PlanTranslationOptions)
+
+translator.register(Plan, PlanTranslationOptions)
+
 
 class PlanItemTranslationOptions(TranslationOptions):
-    fields = ('feature',)
+    fields = ("feature",)
 
-translator.register(PlanItem,PlanItemTranslationOptions)
+
+translator.register(PlanItem, PlanItemTranslationOptions)
