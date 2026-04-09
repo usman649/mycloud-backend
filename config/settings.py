@@ -256,7 +256,7 @@ CELERY_TASK_ROUTES = {
 CELERY_BEAT_SCHEDULE = {
     "expire-subscriptions-every-night": {
         "task": "apps.storage.api.v1.tasks.expire_subscriptions_and_block_users_task",
-        "schedule": crontab(hour=17, minute=53),
+        "schedule": crontab(hour=1, minute=0),
     },
 }
 
