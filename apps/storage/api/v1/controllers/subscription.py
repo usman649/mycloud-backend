@@ -1,5 +1,9 @@
 from apps.core.controllers.controllers import BaseController
-from apps.core.exceptions import SubscriptionError, ValidationError
+from apps.core.exceptions import (
+    ObjectNotFoundException,
+    SubscriptionError,
+    ValidationError,
+)
 from apps.storage.api.v1.business_logic.subscription import (
     get_current_user_subscription_info,
     upgrade_user_plan,
@@ -21,13 +25,10 @@ class UpgradePlanController(BaseController):
         serializer.is_valid(raise_exception=True)
 
         plan_id = serializer.validated_data["plan_id"]
+        plan = Plan.objects.filter(id=plan_id, is_active=True).first()
 
-        try:
-            plan = Plan.objects.get(id=plan_id, is_active=True)
-        except Plan.DoesNotExist as e:
-            raise ValidationError(
-                message="Plan not found", message_key="plan_not_found"
-            ) from e
+        if plan is None:
+            raise ObjectNotFoundException("Plan not found")
 
         try:
             subscription, storage = upgrade_user_plan(
