@@ -110,9 +110,6 @@ def get_current_user_subscription_info(user):
         UserStorage.objects.filter(user=user).select_related("current_plan").first()
     )
 
-    if not storage:
-        storage = create_default_free_subscription_for_user(user)
-
     plan = storage.current_plan
 
     if not plan:
