@@ -1,7 +1,7 @@
 from rest_framework import status
 
 from apps.core.controllers.controllers import BaseCRUDController
-from apps.storage.api.v1.serializers.subscription import PlanSerializer
+from apps.storage.api.v1.serializers.plan import PlanSerializer
 from apps.storage.models import Plan
 
 

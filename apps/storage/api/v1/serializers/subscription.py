@@ -1,7 +1,5 @@
 from rest_framework import serializers
 
-from apps.storage.models import Plan, PlanItem
-
 
 class UpgradePlanRequestSerializer(serializers.Serializer):
     plan_id = serializers.IntegerField()
@@ -27,25 +25,3 @@ class CurrentSubscriptionResponseSerializer(serializers.Serializer):
     storage_limit = serializers.IntegerField()
     used_storage = serializers.IntegerField()
     available_storage = serializers.IntegerField()
-
-
-class PlanItemSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = PlanItem
-        fields = ["id", "feature", "is_available"]
-
-
-class PlanSerializer(serializers.ModelSerializer):
-    items = PlanItemSerializer(many=True, read_only=True)
-
-    class Meta:
-        model = Plan
-        fields = [
-            "id",
-            "name",
-            "price",
-            "billing_period",
-            "storage",
-            "items",
-            "is_popular",
-        ]

@@ -1,5 +1,6 @@
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 from apps.abstraction.base_model import CreatedUpdatedAbstractModel
 
@@ -30,9 +31,9 @@ class UserStorage(CreatedUpdatedAbstractModel):
 
 class Plan(CreatedUpdatedAbstractModel):
     class BillingPeriod(models.TextChoices):
-        FREE = "free", "Free"
-        MONTHLY = "monthly", "Monthly"
-        YEARLY = "yearly", "Yearly"
+        FREE = "free", _("Free")
+        MONTHLY = "monthly", _("Monthly")
+        YEARLY = "yearly", _("Yearly")
 
     name = models.CharField(max_length=500, unique=True)
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -62,9 +63,9 @@ class PlanItem(CreatedUpdatedAbstractModel):
 
 class Subscription(CreatedUpdatedAbstractModel):
     class Status(models.TextChoices):
-        ACTIVE = "active", "Active"
-        EXPIRED = "expired", "Expired"
-        CANCELED = "canceled", "Canceled"
+        ACTIVE = "active", _("Active")
+        EXPIRED = "expired", _("Expired")
+        CANCELED = "canceled", _("Canceled")
 
     user = models.OneToOneField(
         "authentication.User",
