@@ -33,7 +33,9 @@ from apps.core.exceptions import (
     PasswordsDontMatchException,
     UserAlreadyExistsException,
 )
-from apps.storage.models import UserStorage
+from apps.storage.api.v1.business_logic.subscription import (
+    create_default_free_subscription_for_user,
+)
 from config import settings
 
 NOTIFICATION_TYPE = settings.NOTIFICATION_TYPE
@@ -122,7 +124,7 @@ class OTPVerifyController(BaseController):
         user.verified = True
         user.save(update_fields=["verified"])
 
-        UserStorage.objects.get_or_create(user=user)
+        create_default_free_subscription_for_user(user)
 
         refresh = RefreshToken.for_user(user)
         access_token = str(refresh.access_token)

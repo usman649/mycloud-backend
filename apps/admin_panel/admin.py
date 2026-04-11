@@ -11,12 +11,9 @@ from apps.content.models import (
     ShareRequestItem,
     ShareRequestPermission,
 )
-from apps.storage.models import UserStorage
-from apps.core.models import (
-    Contact,
-    Plan,
-    PlanItem
-)
+from apps.core.models import Contact
+from apps.storage.models import Plan, PlanItem, Subscription, UserStorage
+
 
 @admin.register(FileShare)
 class FileShareAdmin(admin.ModelAdmin):
@@ -26,7 +23,14 @@ class FileShareAdmin(admin.ModelAdmin):
 
 @admin.register(User)
 class UserAdmin(admin.ModelAdmin):
-    list_display = ["id", "full_name", "phone_number", "verified", "created_at"]
+    list_display = [
+        "id",
+        "full_name",
+        "phone_number",
+        "verified",
+        "is_blocked",
+        "created_at",
+    ]
     search_fields = ["full_name", "phone_number"]
 
 
@@ -92,30 +96,41 @@ class ShareRequestAdmin(admin.ModelAdmin):
 
 @admin.register(Contact)
 class ContactAdmin(admin.ModelAdmin):
-    list_display = (
-        "id",
-        "email",
-        "theme",
-        "message"
-    )
+    list_display = ("id", "email", "theme", "message")
+
+
+class PlanItemInline(admin.TabularInline):
+    model = PlanItem
+    extra = 1
+
 
 @admin.register(Plan)
 class PlanAdmin(admin.ModelAdmin):
     list_display = (
         "id",
         "name",
+        "billing_period",
         "price",
-        "status"
+        "storage",
+        "is_active",
+        "created_at",
     )
-    search_fields = ("name", "price", "status")
-    list_filter = ("status",)
+    list_filter = ("billing_period", "is_active")
+    search_fields = ("name",)
+    inlines = [PlanItemInline]
 
-@admin.register(PlanItem)
-class PlanItemAdmin(admin.ModelAdmin):
+
+@admin.register(Subscription)
+class SubscriptionAdmin(admin.ModelAdmin):
     list_display = (
         "id",
-        "feature",
-        "plan"
+        "user",
+        "plan",
+        "status",
+        "starts_at",
+        "ends_at",
+        "created_at",
     )
-    search_fields = ("feature", "plan")
-    list_filter = ("feature",)
+    list_filter = ("status", "plan__billing_period")
+    search_fields = ("user__email", "user__phone", "user__username", "plan__name")
+    autocomplete_fields = ("user", "plan")
