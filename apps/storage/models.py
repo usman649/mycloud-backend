@@ -66,10 +66,10 @@ class Subscription(CreatedUpdatedAbstractModel):
         EXPIRED = "expired", "Expired"
         CANCELED = "canceled", "Canceled"
 
-    user = models.ForeignKey(
+    user = models.OneToOneField(
         "authentication.User",
         on_delete=models.CASCADE,
-        related_name="subscriptions",
+        related_name="subscription",
     )
     plan = models.ForeignKey(
         "storage.Plan",

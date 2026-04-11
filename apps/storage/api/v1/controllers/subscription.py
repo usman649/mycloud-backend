@@ -1,8 +1,6 @@
 from apps.core.controllers.controllers import BaseController
 from apps.core.exceptions import (
     ObjectNotFoundException,
-    SubscriptionError,
-    ValidationError,
 )
 from apps.storage.api.v1.business_logic.subscription import (
     get_current_user_subscription_info,
@@ -30,16 +28,10 @@ class UpgradePlanController(BaseController):
         if plan is None:
             raise ObjectNotFoundException("Plan not found")
 
-        try:
-            subscription, storage = upgrade_user_plan(
-                user=self.request.user,
-                plan=plan,
-            )
-        except SubscriptionError as e:
-            raise ValidationError(
-                message="Upgrade failed",
-                message_key="upgrade_failed",
-            ) from e
+        subscription, storage = upgrade_user_plan(
+            user=self.request.user,
+            plan=plan,
+        )
 
         return self.get_response_object(
             {

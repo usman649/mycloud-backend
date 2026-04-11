@@ -31,7 +31,10 @@ def get_free_plan() -> Plan:
     )
 
     if not free_plan:
-        raise SubscriptionError("Free plan not found. Create free plan first.")
+        raise SubscriptionError(
+            message="Free plan not found.",
+            message_key="free_plan_not_found",
+        )
 
     return free_plan
 
@@ -49,32 +52,13 @@ def create_default_free_subscription_for_user(user):
         },
     )
 
-    has_active_subscription = Subscription.objects.filter(
+    Subscription.objects.create(
         user=user,
+        plan=free_plan,
         status=Subscription.Status.ACTIVE,
-    ).exists()
-
-    if not has_active_subscription:
-        Subscription.objects.create(
-            user=user,
-            plan=free_plan,
-            status=Subscription.Status.ACTIVE,
-            starts_at=timezone.now(),
-            ends_at=calculate_subscription_end(free_plan),
-        )
-
-    changed_fields = []
-
-    if storage.current_plan_id != free_plan.id:
-        storage.current_plan = free_plan
-        changed_fields.append("current_plan")
-
-    if storage.storage_limit != free_plan.storage:
-        storage.storage_limit = free_plan.storage
-        changed_fields.append("storage_limit")
-
-    if changed_fields:
-        storage.save(update_fields=changed_fields + ["updated_at"])
+        starts_at=timezone.now(),
+        ends_at=calculate_subscription_end(free_plan),
+    )
 
     return storage
 
@@ -82,28 +66,32 @@ def create_default_free_subscription_for_user(user):
 @transaction.atomic
 def upgrade_user_plan(user, plan: Plan):
     if not plan.is_active:
-        raise SubscriptionError()
+        raise SubscriptionError(
+            message="Plan is not active.",
+            message_key="inactive_plan",
+        )
 
-    storage, _ = UserStorage.objects.get_or_create(
-        user=user,
-        defaults={
-            "current_plan": plan,
-            "storage_limit": plan.storage,
-            "used_storage": 0,
-        },
-    )
+    now = timezone.now()
 
-    Subscription.objects.filter(
-        user=user,
-        status=Subscription.Status.ACTIVE,
-    ).update(status=Subscription.Status.EXPIRED)
+    storage = UserStorage.objects.get(user=user)
+    subscription = Subscription.objects.get(user=user)
 
-    subscription = Subscription.objects.create(
-        user=user,
-        plan=plan,
-        status=Subscription.Status.ACTIVE,
-        starts_at=timezone.now(),
-        ends_at=calculate_subscription_end(plan),
+    if storage.used_storage > plan.storage:
+        raise SubscriptionError(
+            message=(
+                "You can't change this plan because you used more storage "
+                "than the new plan allows. Please delete unnecessary files "
+                "and try again."
+            ),
+            message_key="storage_limit_exceeded",
+        )
+
+    subscription.plan = plan
+    subscription.status = Subscription.Status.ACTIVE
+    subscription.starts_at = now
+    subscription.ends_at = calculate_subscription_end(plan)
+    subscription.save(
+        update_fields=["plan", "status", "starts_at", "ends_at", "updated_at"]
     )
 
     storage.current_plan = plan
@@ -112,7 +100,7 @@ def upgrade_user_plan(user, plan: Plan):
 
     if user.is_blocked:
         user.is_blocked = False
-        user.save(update_fields=["is_blocked"])
+        user.save(update_fields=["is_blocked", "updated_at"])
 
     return subscription, storage
 
@@ -127,10 +115,20 @@ def get_current_user_subscription_info(user):
 
     plan = storage.current_plan
 
+    if not plan:
+        return {
+            "plan_id": None,
+            "plan_name": None,
+            "billing_period": None,
+            "storage_limit": storage.storage_limit,
+            "used_storage": storage.used_storage,
+            "available_storage": storage.available_storage,
+        }
+
     return {
-        "plan_id": plan.id if plan else None,
-        "plan_name": plan.name if plan else None,
-        "billing_period": plan.billing_period if plan else None,
+        "plan_id": plan.id,
+        "plan_name": plan.name,
+        "billing_period": plan.billing_period,
         "storage_limit": storage.storage_limit,
         "used_storage": storage.used_storage,
         "available_storage": storage.available_storage,
@@ -144,28 +142,19 @@ def expire_last_subscriptions_and_block_users():
     expired_subscription_ids = []
     blocked_user_ids = []
 
-    users = User.objects.prefetch_related("subscriptions").all()
+    users = User.objects.all()
 
     for user in users:
-        last_subscription = (
-            user.subscriptions.select_related("plan")
-            .order_by("-starts_at", "-id")
-            .first()
-        )
+        subscription = Subscription.objects.get(user=user)
 
-        if not last_subscription:
+        if (
+            subscription.status != Subscription.Status.ACTIVE
+            or subscription.ends_at is None
+            or subscription.ends_at >= now
+        ):
             continue
 
-        if last_subscription.status != Subscription.Status.ACTIVE:
-            continue
-
-        if last_subscription.ends_at is None:
-            continue
-
-        if last_subscription.ends_at >= now:
-            continue
-
-        expired_subscription_ids.append(last_subscription.id)
+        expired_subscription_ids.append(subscription.id)
         blocked_user_ids.append(user.id)
 
     if expired_subscription_ids:
