@@ -72,7 +72,6 @@ def upgrade_user_plan(user, plan: Plan):
         )
 
     now = timezone.now()
-
     storage = UserStorage.objects.get(user=user)
     subscription = Subscription.objects.get(user=user)
 
@@ -111,7 +110,6 @@ def get_current_user_subscription_info(user):
     )
 
     plan = storage.current_plan
-
     if not plan:
         return {
             "plan_id": None,
