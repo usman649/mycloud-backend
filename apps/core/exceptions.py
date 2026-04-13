@@ -320,15 +320,6 @@ class SubscriptionError(BaseAPIException):
     status_code = status.HTTP_400_BAD_REQUEST
     default_message = "Subscription Error"
     default_message_key = "subscription_error"
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-
-
-class SubscriptionMoreStorageException(BaseAPIException):
-    status_code = status.HTTP_400_BAD_REQUEST
-    default_message = "You used more storage then new plan allows."
-    default_message_key = "more_storage"
     default_errors = {}
 
     def __init__(self, *args, **kwargs):

@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.authentication.models import User
-from apps.core.exceptions import SubscriptionError, SubscriptionMoreStorageException
+from apps.core.exceptions import SubscriptionError
 from apps.storage.models import Plan, Subscription, UserStorage
 
 
@@ -77,7 +77,7 @@ def upgrade_user_plan(user, plan: Plan):
 
     if storage.used_storage > plan.storage:
         deletable_storage = storage.used_storage - plan.storage
-        raise SubscriptionMoreStorageException(
+        raise SubscriptionError(
             message="You used more storage then new plan allows.",
             message_key="more_storage",
             errors={"deletable_storage": deletable_storage},
