@@ -1,12 +1,8 @@
 from django.http import JsonResponse
 from django.urls import Resolver404, resolve
+from rest_framework import status
 from rest_framework_simplejwt.authentication import JWTAuthentication
 from rest_framework_simplejwt.exceptions import AuthenticationFailed
-
-from apps.core.exceptions import (
-    ActionNotAllowedException,
-    BaseUnauthorizedException,
-)
 
 
 class SubscriptionMiddleware:
@@ -34,22 +30,25 @@ class SubscriptionMiddleware:
         self.get_response = get_response
 
     def get_user_from_jwt(self, request):
-        """Manually extract and validate JWT token from request."""
         jwt_auth = JWTAuthentication()
         try:
             result = jwt_auth.authenticate(request)
             if result is None:
                 return None
-            user, token = result
+            user, _token = result
             return user
         except AuthenticationFailed:
             return None
 
     def __call__(self, request):
         try:
-            url_name = resolve(request.path).url_name
+            match = resolve(request.path_info)
+            url_name = match.url_name
         except Resolver404:
-            return JsonResponse({"error": "Not found."}, status=404)
+            return JsonResponse(
+                {"message": "Not found.", "message_key": "not_found"},
+                status=status.HTTP_404_NOT_FOUND,
+            )
 
         if url_name in self.PUBLIC_NAMES:
             return self.get_response(request)
@@ -57,12 +56,23 @@ class SubscriptionMiddleware:
         user = self.get_user_from_jwt(request)
 
         if not user or not user.is_authenticated:
-            raise BaseUnauthorizedException()
+            return JsonResponse(
+                {
+                    "message": "Authentication credentials are invalid.",
+                    "message_key": "unauthorized",
+                },
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
 
-        if user.is_blocked:
-            if url_name in self.BLOCKED_USER_ALLOWED_NAMES:
-                return self.get_response(request)
+        request.user = user
 
-            return ActionNotAllowedException()
+        if user.is_blocked and url_name not in self.BLOCKED_USER_ALLOWED_NAMES:
+            return JsonResponse(
+                {
+                    "message": "Action not allowed.",
+                    "message_key": "action_not_allowed",
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         return self.get_response(request)

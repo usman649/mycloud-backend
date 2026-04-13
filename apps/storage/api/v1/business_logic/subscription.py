@@ -110,7 +110,6 @@ def get_current_user_subscription_info(user):
     )
 
     plan = storage.current_plan
-
     if not plan:
         return {
             "plan_id": None,
