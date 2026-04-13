@@ -35,7 +35,7 @@ class Plan(CreatedUpdatedAbstractModel):
         MONTHLY = "monthly", _("Monthly")
         YEARLY = "yearly", _("Yearly")
 
-    name = models.CharField(max_length=500, unique=True)
+    name = models.CharField(max_length=500)
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     billing_period = models.CharField(
         choices=BillingPeriod.choices,

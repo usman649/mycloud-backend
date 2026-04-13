@@ -320,6 +320,7 @@ class SubscriptionError(BaseAPIException):
     status_code = status.HTTP_400_BAD_REQUEST
     default_message = "Subscription Error"
     default_message_key = "subscription_error"
+    default_errors = {}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

@@ -29,6 +29,7 @@ class SubscriptionMiddleware:
         "subscription-current",
         "user-storage-usage",
         "user-storage-used",
+        "users-me",
     ]
 
     def __init__(self, get_response):
