@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.authentication.models import User
-from apps.core.exceptions import SubscriptionError
+from apps.core.exceptions import SubscriptionError, SubscriptionMoreStorageException
 from apps.storage.models import Plan, Subscription, UserStorage
 
 
@@ -76,13 +76,11 @@ def upgrade_user_plan(user, plan: Plan):
     subscription = Subscription.objects.get(user=user)
 
     if storage.used_storage > plan.storage:
-        raise SubscriptionError(
-            message=(
-                "You can't change this plan because you used more storage "
-                "than the new plan allows. Please delete unnecessary files "
-                "and try again."
-            ),
-            message_key="storage_limit_exceeded",
+        deletable_storage = storage.used_storage - plan.storage
+        raise SubscriptionMoreStorageException(
+            message="You used more storage then new plan allows.",
+            message_key="more_storage",
+            errors={"deletable_storage": deletable_storage},
         )
 
     subscription.plan = plan
@@ -109,12 +107,16 @@ def get_current_user_subscription_info(user):
         UserStorage.objects.filter(user=user).select_related("current_plan").first()
     )
 
+    subscription = Subscription.objects.get(user=user)
+
     plan = storage.current_plan
     if not plan:
         return {
             "plan_id": None,
             "plan_name": None,
             "billing_period": None,
+            "starts_at": subscription.starts_at,
+            "ends_at": subscription.ends_at,
             "storage_limit": storage.storage_limit,
             "used_storage": storage.used_storage,
             "available_storage": storage.available_storage,
@@ -124,6 +126,8 @@ def get_current_user_subscription_info(user):
         "plan_id": plan.id,
         "plan_name": plan.name,
         "billing_period": plan.billing_period,
+        "starts_at": subscription.starts_at,
+        "ends_at": subscription.ends_at,
         "storage_limit": storage.storage_limit,
         "used_storage": storage.used_storage,
         "available_storage": storage.available_storage,
