@@ -6,6 +6,8 @@ from rest_framework_simplejwt.exceptions import AuthenticationFailed
 
 
 class SubscriptionMiddleware:
+    SKIP_PREFIXES = ["/admin/", "/static/", "/media/"]
+
     PUBLIC_NAMES = [
         "users-login",
         "users-register",
@@ -17,6 +19,9 @@ class SubscriptionMiddleware:
         "user-password-verify",
         "plan",
         "contact",
+        "schema-json",
+        "schema-swagger-ui",
+        "schema-redoc",
     ]
 
     BLOCKED_USER_ALLOWED_NAMES = [
@@ -41,6 +46,9 @@ class SubscriptionMiddleware:
             return None
 
     def __call__(self, request):
+        if any(request.path_info.startswith(prefix) for prefix in self.SKIP_PREFIXES):
+            return self.get_response(request)
+
         try:
             match = resolve(request.path_info)
             url_name = match.url_name
