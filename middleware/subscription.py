@@ -24,14 +24,6 @@ class SubscriptionMiddleware:
         "schema-redoc",
     ]
 
-    BLOCKED_USER_ALLOWED_NAMES = [
-        "subscription-upgrade",
-        "subscription-current",
-        "user-storage-usage",
-        "user-storage-used",
-        "users-me",
-    ]
-
     def __init__(self, get_response):
         self.get_response = get_response
 
@@ -71,17 +63,6 @@ class SubscriptionMiddleware:
                     "message_key": "unauthorized",
                 },
                 status=status.HTTP_401_UNAUTHORIZED,
-            )
-
-        request.user = user
-
-        if user.is_blocked and url_name not in self.BLOCKED_USER_ALLOWED_NAMES:
-            return JsonResponse(
-                {
-                    "message": "Action not allowed.",
-                    "message_key": "action_not_allowed",
-                },
-                status=status.HTTP_403_FORBIDDEN,
             )
 
         return self.get_response(request)
