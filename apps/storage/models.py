@@ -47,7 +47,7 @@ class Plan(CreatedUpdatedAbstractModel):
     is_active = models.BooleanField(default=True)
 
     def __str__(self):
-        return self.name
+        return f"{self.name} - {self.billing_period}"
 
 
 class PlanItem(CreatedUpdatedAbstractModel):
