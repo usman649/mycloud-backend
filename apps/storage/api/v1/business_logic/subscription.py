@@ -138,33 +138,49 @@ def get_current_user_subscription_info(user):
 def expire_last_subscriptions_and_block_users():
     now = timezone.now()
 
-    expired_subscription_ids = []
-    blocked_user_ids = []
+    downgrade_user_ids = []
+    block_user_ids = []
+    sub_ids_to_expire = []
 
-    users = User.objects.all()
+    expired_subs = Subscription.objects.select_related("user", "plan").filter(
+        status=Subscription.Status.ACTIVE, ends_at__lt=now
+    )
+    free_plan = Plan.objects.filter(
+        billing_period=Plan.BillingPeriod.FREE, is_active=True
+    ).first()
 
-    for user in users:
-        subscription = Subscription.objects.get(user=user)
+    for sub in expired_subs:
+        user = sub.user
+        storage = UserStorage.objects.get(user=user)
 
-        if (
-            subscription.status != Subscription.Status.ACTIVE
-            or subscription.ends_at is None
-            or subscription.ends_at >= now
-        ):
-            continue
+        if storage.used_storage <= free_plan.storage:
+            downgrade_user_ids.append(user.id)
+        else:
+            block_user_ids.append(user.id)
+            sub_ids_to_expire.append(sub.id)
 
-        expired_subscription_ids.append(subscription.id)
-        blocked_user_ids.append(user.id)
-
-    if expired_subscription_ids:
-        Subscription.objects.filter(id__in=expired_subscription_ids).update(
+    if sub_ids_to_expire:
+        Subscription.objects.filter(id__in=sub_ids_to_expire).update(
             status=Subscription.Status.EXPIRED
         )
 
-    if blocked_user_ids:
-        User.objects.filter(id__in=blocked_user_ids).update(is_blocked=True)
+    if block_user_ids:
+        User.objects.filter(id__in=block_user_ids).update(is_blocked=True)
+
+    if downgrade_user_ids:
+        UserStorage.objects.filter(user_id__in=downgrade_user_ids).update(
+            current_plan=free_plan, storage_limit=free_plan.storage
+        )
+
+        Subscription.objects.filter(user_id__in=downgrade_user_ids).update(
+            plan=free_plan,
+            status=Subscription.Status.ACTIVE,
+            starts_at=now,
+            ends_at=None,
+        )
 
     return {
-        "expired_subscriptions_count": len(expired_subscription_ids),
-        "blocked_users_count": len(blocked_user_ids),
+        "processed_count": len(downgrade_user_ids) + len(block_user_ids),
+        "downgraded_to_free": len(downgrade_user_ids),
+        "blocked_count": len(block_user_ids),
     }
