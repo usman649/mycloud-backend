@@ -260,6 +260,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.storage.api.v1.tasks.expire_subscriptions_and_block_users_task",
         "schedule": crontab(hour=1, minute=0),
     },
+    "process-due-subscription-payments": {
+        "task": "apps.payment.tasks.process_due_subscription_payments_task",
+        "schedule": crontab(hour=0, minute=1),
+    },
 }
 
 # Presigned URL configs
