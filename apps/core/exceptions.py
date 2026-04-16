@@ -324,3 +324,30 @@ class SubscriptionError(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+
+class ClickAPIException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Click API error"
+    default_message_key = "click_api_error"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class PaymentException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Payment error"
+    default_message_key = "payment_error"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class PlanException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Plan error"
+    default_message_key = "plan_error"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)

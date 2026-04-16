@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.authentication.models import User
-from apps.core.exceptions import SubscriptionError
+from apps.core.exceptions import PlanException, SubscriptionError
 from apps.storage.models import Plan, Subscription, UserStorage
 
 
@@ -64,9 +64,9 @@ def create_default_free_subscription_for_user(user):
 
 
 @transaction.atomic
-def upgrade_user_plan(user, plan: Plan):
+def apply_plan_change(*, user, plan: Plan):
     if not plan.is_active:
-        raise SubscriptionError(
+        raise PlanException(
             message="Plan is not active.",
             message_key="inactive_plan",
         )
@@ -78,17 +78,28 @@ def upgrade_user_plan(user, plan: Plan):
     if storage.used_storage > plan.storage:
         deletable_storage = storage.used_storage - plan.storage
         raise SubscriptionError(
-            message="You used more storage then new plan allows.",
+            message="You used more storage than new plan allows.",
             message_key="more_storage",
             errors={"deletable_storage": deletable_storage},
         )
 
     subscription.plan = plan
     subscription.status = Subscription.Status.ACTIVE
+    subscription.auto_renew = plan.billing_period in {
+        Plan.BillingPeriod.MONTHLY,
+        Plan.BillingPeriod.YEARLY,
+    }
     subscription.starts_at = now
-    subscription.ends_at = calculate_subscription_end(plan)
+    subscription.ends_at = calculate_subscription_end(plan=plan)
     subscription.save(
-        update_fields=["plan", "status", "starts_at", "ends_at", "updated_at"]
+        update_fields=[
+            "plan",
+            "status",
+            "auto_renew",
+            "starts_at",
+            "ends_at",
+            "updated_at",
+        ]
     )
 
     storage.current_plan = plan

@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'apps.admin_panel',
     'apps.content',
     'apps.storage',
+    'apps.payment',
 ]
 
 MIDDLEWARE = [
@@ -271,3 +272,10 @@ MINIO_INTERNAL_PRESIGNED_URL_EXPIRES_MINUTES = int(
 )
 
 NOTIFICATION_TYPE = os.getenv("NOTIFICATION_TYPE", "TG")
+
+CLICK_API_BASE_URL = os.getenv("CLICK_API_BASE_URL", "https://api.click.uz/v2/merchant")
+CLICK_MERCHANT_ID = os.getenv("CLICK_MERCHANT_ID")
+CLICK_SERVICE_ID = os.getenv("CLICK_SERVICE_ID")
+CLICK_MERCHANT_USER_ID = os.getenv("CLICK_MERCHANT_USER_ID")
+CLICK_SECRET_KEY = os.getenv("CLICK_SECRET_KEY")
+CLICK_TIMEOUT = os.getenv("CLICK_TIMEOUT", 20)
