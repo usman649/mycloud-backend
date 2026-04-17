@@ -18,7 +18,7 @@ def add_card(*, user, card_number, expire_date):
 
     card_token = UserCardToken.objects.create(
         user=user,
-        token=response["card_token"],
+        token=response.get("card_token", ""),
         phone_number=response.get("phone_number", ""),
         status=UserCardToken.Status.PENDING,
         is_default=False,

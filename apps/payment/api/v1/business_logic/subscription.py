@@ -23,20 +23,7 @@ def generate_transaction_parameter(*, user_id, plan_id):
     return f"user_{user_id}_plan_{plan_id}_{int(timezone.now().timestamp())}"
 
 
-def get_user_card_for_payment(*, user, card_token_id=None):
-    if card_token_id:
-        card_token = UserCardToken.objects.filter(
-            user=user, status=UserCardToken.Status.VERIFIED, id=card_token_id
-        ).first()
-
-        if card_token:
-            return card_token
-
-        raise PaymentException(
-            message="Card not found.",
-            message_key="card_not_found",
-        )
-
+def get_user_card_for_payment(*, user):
     card_token = UserCardToken.objects.filter(
         user=user, status=UserCardToken.Status.VERIFIED, is_default=True
     ).first()
@@ -71,7 +58,7 @@ def validate_plan_change(*, user, plan: Plan) -> UserStorage:
 
 
 @transaction.atomic
-def process_plan_change(*, user, plan, card_token=None):
+def process_plan_change(*, user, plan):
     validate_plan_change(user=user, plan=plan)
 
     if plan.billing_period == Plan.BillingPeriod.FREE:
@@ -80,8 +67,7 @@ def process_plan_change(*, user, plan, card_token=None):
         subscription.save(update_fields=["card_token", "updated_at"])
         return subscription, storage
 
-    if card_token is None:
-        card_token = get_user_card_for_payment(user=user)
+    card_token = get_user_card_for_payment(user=user)
 
     if card_token.status != UserCardToken.Status.VERIFIED:
         raise PaymentException(
