@@ -264,7 +264,7 @@ CELERY_BEAT_SCHEDULE = {
     },
     "process-due-subscription-payments": {
         "task": "apps.payment.tasks.process_due_subscription_payments_task",
-        "schedule": crontab(hour=10, minute=25),
+        "schedule": crontab(hour=0, minute=1),
     },
 }
 
