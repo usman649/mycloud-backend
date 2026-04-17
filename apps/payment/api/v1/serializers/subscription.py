@@ -3,7 +3,6 @@ from rest_framework import serializers
 
 class PurchasePlanRequestSerializer(serializers.Serializer):
     plan_id = serializers.IntegerField()
-    card_token_id = serializers.IntegerField(required=False, allow_null=True)
 
 
 class SubscriptionSerializer(serializers.Serializer):
