@@ -4,11 +4,12 @@ from django.utils import timezone
 from apps.core.exceptions import (
     PaymentException,
     PlanException,
+    SubscriptionError,
 )
 from apps.payment.client import ClickClient
 from apps.payment.models import PaymentTransaction, UserCardToken
 from apps.storage.api.v1.business_logic.subscription import apply_plan_change
-from apps.storage.models import Plan
+from apps.storage.models import Plan, UserStorage
 
 
 def should_auto_renew(*, plan):
@@ -23,13 +24,11 @@ def generate_transaction_parameter(*, user_id, plan_id):
 
 
 def get_user_card_for_payment(*, user, card_token_id=None):
-    cards = UserCardToken.objects.filter(
-        user=user,
-        status=UserCardToken.Status.VERIFIED,
-    )
-
     if card_token_id:
-        card_token = cards.filter(id=card_token_id).first()
+        card_token = UserCardToken.objects.filter(
+            user=user, status=UserCardToken.Status.VERIFIED, id=card_token_id
+        ).first()
+
         if card_token:
             return card_token
 
@@ -38,7 +37,10 @@ def get_user_card_for_payment(*, user, card_token_id=None):
             message_key="card_not_found",
         )
 
-    card_token = cards.filter(is_default=True).first()
+    card_token = UserCardToken.objects.filter(
+        user=user, status=UserCardToken.Status.VERIFIED, is_default=True
+    ).first()
+
     if card_token:
         return card_token
 
@@ -48,13 +50,29 @@ def get_user_card_for_payment(*, user, card_token_id=None):
     )
 
 
-@transaction.atomic
-def process_plan_change(*, user, plan, card_token=None):
+def validate_plan_change(*, user, plan: Plan) -> UserStorage:
     if not plan.is_active:
         raise PlanException(
             message="Plan is not active.",
             message_key="inactive_plan",
         )
+
+    storage = UserStorage.objects.select_related("user").get(user=user)
+
+    if storage.used_storage > plan.storage:
+        deletable_storage = storage.used_storage - plan.storage
+        raise SubscriptionError(
+            message="You used more storage than the new plan allows.",
+            message_key="more_storage",
+            errors={"deletable_storage": deletable_storage},
+        )
+
+    return storage
+
+
+@transaction.atomic
+def process_plan_change(*, user, plan, card_token=None):
+    validate_plan_change(user=user, plan=plan)
 
     if plan.billing_period == Plan.BillingPeriod.FREE:
         subscription, storage = apply_plan_change(user=user, plan=plan)
