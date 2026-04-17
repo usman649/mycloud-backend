@@ -253,6 +253,8 @@ CELERY_TASK_SOFT_TIME_LIMIT = 55 * 60  # 55 minutes
 CELERY_TASK_ROUTES = {
     "apps.content.tasks.process_image_pipeline": {"queue": "light"},
     "apps.content.tasks.process_video_pipeline": {"queue": "video"},
+    "apps.storage.api.v1.tasks.expire_subscriptions_and_block_users_task": {"queue": "default"},
+    "apps.payment.tasks.process_due_subscription_payments_task": {"queue": "default"},
 }
 
 CELERY_BEAT_SCHEDULE = {
@@ -262,7 +264,7 @@ CELERY_BEAT_SCHEDULE = {
     },
     "process-due-subscription-payments": {
         "task": "apps.payment.tasks.process_due_subscription_payments_task",
-        "schedule": crontab(hour=0, minute=1),
+        "schedule": crontab(hour=10, minute=25),
     },
 }
 
