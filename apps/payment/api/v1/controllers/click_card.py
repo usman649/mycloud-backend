@@ -39,8 +39,8 @@ class AddCardController(BaseCardController):
 
         card_token = add_card(
             user=self.request.user,
-            card_number=serializer.validated_data["card_number"],
-            expire_date=serializer.validated_data["expire_date"],
+            card_number=serializer.validated_data.get("card_number"),
+            expire_date=serializer.validated_data.get("expire_date"),
         )
 
         return self.get_response(
@@ -54,7 +54,9 @@ class VerifyCardController(BaseCardController):
         serializer = VerifyCardRequestSerializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
 
-        card_token = self._get_user_card_token(card_token_id=kwargs["card_token_id"])
+        card_token = self._get_user_card_token(
+            card_token_id=kwargs.get("card_token_id", 0)
+        )
 
         card_token = verify_card(
             card_token=card_token,
@@ -69,7 +71,9 @@ class VerifyCardController(BaseCardController):
 
 class DeleteCardController(BaseCardController):
     def _execute(self, *args, **kwargs):
-        card_token = self._get_user_card_token(card_token_id=kwargs["card_token_id"])
+        card_token = self._get_user_card_token(
+            card_token_id=kwargs.get("card_token_id", 0)
+        )
 
         card_token = delete_card(
             user=self.request.user,
@@ -84,7 +88,9 @@ class DeleteCardController(BaseCardController):
 
 class SetDefaultCardController(BaseCardController):
     def _execute(self, *args, **kwargs):
-        card_token = self._get_user_card_token(card_token_id=kwargs["card_token_id"])
+        card_token = self._get_user_card_token(
+            card_token_id=kwargs.get("card_token_id", 0)
+        )
 
         card_token = set_default_card(
             user=self.request.user,

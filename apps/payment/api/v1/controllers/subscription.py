@@ -17,7 +17,7 @@ class PurchasePlanController(BaseController):
 
         validated_data = serializer.validated_data
 
-        plan = self._get_plan(plan_id=validated_data["plan_id"])
+        plan = self._get_plan(plan_id=validated_data.get("plan_id", 0))
         subscription, storage = process_plan_change(
             user=self.request.user,
             plan=plan,
