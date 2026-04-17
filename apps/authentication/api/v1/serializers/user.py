@@ -16,6 +16,7 @@ class UserMeSerializer(serializers.Serializer):
     full_name = serializers.CharField()
     phone_number = serializers.CharField()
     image = serializers.FileField()
+    is_blocked = serializers.BooleanField()
 
 
 class RefreshTokenSerializer(serializers.Serializer):
