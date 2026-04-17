@@ -34,6 +34,7 @@ class Plan(CreatedUpdatedAbstractModel):
         FREE = "free", _("Free")
         MONTHLY = "monthly", _("Monthly")
         YEARLY = "yearly", _("Yearly")
+        LIFETIME = "lifetime", _("Lifetime")
 
     name = models.CharField(max_length=500)
     price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
@@ -64,6 +65,7 @@ class PlanItem(CreatedUpdatedAbstractModel):
 class Subscription(CreatedUpdatedAbstractModel):
     class Status(models.TextChoices):
         ACTIVE = "active", _("Active")
+        PAST_DUE = "past_due", _("Past Due")
         EXPIRED = "expired", _("Expired")
         CANCELED = "canceled", _("Canceled")
 
@@ -77,11 +79,19 @@ class Subscription(CreatedUpdatedAbstractModel):
         on_delete=models.PROTECT,
         related_name="subscriptions",
     )
+    card_token = models.ForeignKey(
+        "payment.UserCardToken",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="subscriptions",
+    )
     status = models.CharField(
         max_length=20,
         choices=Status.choices,
         default=Status.ACTIVE,
     )
+    auto_renew = models.BooleanField(default=False)
     starts_at = models.DateTimeField(default=timezone.now)
     ends_at = models.DateTimeField(null=True, blank=True)
 

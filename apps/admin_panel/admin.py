@@ -12,6 +12,7 @@ from apps.content.models import (
     ShareRequestPermission,
 )
 from apps.core.models import Contact
+from apps.payment.models import PaymentTransaction, UserCardToken
 from apps.storage.models import Plan, PlanItem, Subscription, UserStorage
 
 
@@ -126,11 +127,67 @@ class SubscriptionAdmin(admin.ModelAdmin):
         "id",
         "user",
         "plan",
+        "card_token",
         "status",
+        "auto_renew",
         "starts_at",
         "ends_at",
+    )
+    list_filter = (
+        "status",
+        "auto_renew",
+    )
+    search_fields = (
+        "user__phone",
+        "user__email",
+        "plan__name",
+    )
+
+
+@admin.register(UserCardToken)
+class UserCardTokenAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "user",
+        "masked_card_number",
+        "phone_number",
+        "status",
+        "is_default",
+        "verified_at",
+    )
+    list_filter = (
+        "status",
+        "is_default",
+    )
+    search_fields = (
+        "user__phone",
+        "user__email",
+        "masked_card_number",
+        "phone_number",
+        "token",
+    )
+
+
+@admin.register(PaymentTransaction)
+class PaymentTransactionAdmin(admin.ModelAdmin):
+    list_display = (
+        "id",
+        "user",
+        "plan",
+        "card_token",
+        "amount",
+        "type",
+        "status",
+        "paid_at",
         "created_at",
     )
-    list_filter = ("status", "plan__billing_period")
-    search_fields = ("user__email", "user__phone", "user__username", "plan__name")
-    autocomplete_fields = ("user", "plan")
+    list_filter = (
+        "type",
+        "status",
+    )
+    search_fields = (
+        "user__phone",
+        "user__email",
+        "merchant_trans_id",
+        "provider_payment_id",
+    )

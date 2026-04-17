@@ -1,9 +1,6 @@
-from django.db.models import Sum, Q
+from django.db.models import Q, Sum
 from django.db.models.functions import Coalesce
-from apps.core.exceptions import ObjectNotFoundException
 
-from apps.content.models import File, Folder
-from apps.core.controllers import BaseController
 from apps.content.api.v1.serializers.files import FileInfoSerializer
 from apps.content.api.v1.serializers.folder import FolderInfoSerializer
 from apps.content.api.v1.serializers.info import (
@@ -11,6 +8,9 @@ from apps.content.api.v1.serializers.info import (
     SelectionInfoRequestSerializer,
     SelectionInfoSerializer,
 )
+from apps.content.models import File, Folder
+from apps.core.controllers import BaseController
+from apps.core.exceptions import ObjectNotFoundException
 
 
 class InfoController(BaseController):
@@ -70,9 +70,9 @@ class InfoController(BaseController):
             folder__in=subtree_folders,
         )
 
-        total_size = subtree_files.aggregate(
-            total_size=Coalesce(Sum("size"), 0)
-        )["total_size"]
+        total_size = subtree_files.aggregate(total_size=Coalesce(Sum("size"), 0))[
+            "total_size"
+        ]
 
         return {
             "name": folder_obj.name,

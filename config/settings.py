@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     'apps.admin_panel',
     'apps.content',
     'apps.storage',
+    'apps.payment',
 ]
 
 MIDDLEWARE = [
@@ -253,12 +254,17 @@ CELERY_TASK_ROUTES = {
     "apps.content.tasks.process_image_pipeline": {"queue": "light"},
     "apps.content.tasks.process_video_pipeline": {"queue": "video"},
     "apps.storage.api.v1.tasks.expire_subscriptions_and_block_users_task": {"queue": "default"},
+    "apps.payment.tasks.process_due_subscription_payments_task": {"queue": "default"},
 }
 
 CELERY_BEAT_SCHEDULE = {
     "expire-subscriptions-every-night": {
         "task": "apps.storage.api.v1.tasks.expire_subscriptions_and_block_users_task",
         "schedule": crontab(hour=1, minute=0),
+    },
+    "process-due-subscription-payments": {
+        "task": "apps.payment.tasks.process_due_subscription_payments_task",
+        "schedule": crontab(hour=0, minute=1),
     },
 }
 
@@ -272,3 +278,10 @@ MINIO_INTERNAL_PRESIGNED_URL_EXPIRES_MINUTES = int(
 )
 
 NOTIFICATION_TYPE = os.getenv("NOTIFICATION_TYPE", "TG")
+
+CLICK_API_BASE_URL = os.getenv("CLICK_API_BASE_URL", "https://api.click.uz/v2/merchant")
+CLICK_MERCHANT_ID = os.getenv("CLICK_MERCHANT_ID")
+CLICK_SERVICE_ID = os.getenv("CLICK_SERVICE_ID")
+CLICK_MERCHANT_USER_ID = os.getenv("CLICK_MERCHANT_USER_ID")
+CLICK_SECRET_KEY = os.getenv("CLICK_SECRET_KEY")
+CLICK_TIMEOUT = os.getenv("CLICK_TIMEOUT", 20)

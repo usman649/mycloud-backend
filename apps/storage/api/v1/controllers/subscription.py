@@ -3,8 +3,8 @@ from apps.core.exceptions import (
     ObjectNotFoundException,
 )
 from apps.storage.api.v1.business_logic.subscription import (
+    apply_plan_change,
     get_current_user_subscription_info,
-    upgrade_user_plan,
 )
 from apps.storage.api.v1.serializers.subscription import (
     CurrentSubscriptionResponseSerializer,
@@ -28,7 +28,7 @@ class UpgradePlanController(BaseController):
         if plan is None:
             raise ObjectNotFoundException("Plan not found")
 
-        subscription, storage = upgrade_user_plan(
+        subscription, storage = apply_plan_change(
             user=self.request.user,
             plan=plan,
         )
