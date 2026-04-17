@@ -78,7 +78,7 @@ def apply_plan_change(*, user, plan: Plan):
     if storage.used_storage > plan.storage:
         deletable_storage = storage.used_storage - plan.storage
         raise SubscriptionError(
-            message="You used more storage than new plan allows.",
+            message="You used more storage then new plan allows.",
             message_key="more_storage",
             errors={"deletable_storage": deletable_storage},
         )

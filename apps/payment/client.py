@@ -114,15 +114,3 @@ class ClickClient:
             "DELETE",
             f"card_token/{self.service_id}/{card_token}",
         )
-
-    def get_payment_status(self, *, payment_id):
-        return self._request(
-            "GET",
-            f"payment/status/{self.service_id}/{payment_id}",
-        )
-
-    def get_payment_status_by_mti(self, *, merchant_trans_id, payment_date):
-        return self._request(
-            "GET",
-            f"payment/status_by_mti/{self.service_id}/{merchant_trans_id}/{payment_date}",
-        )
