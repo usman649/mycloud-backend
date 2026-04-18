@@ -1,5 +1,5 @@
 from apps.core.controllers.controllers import BaseController
-from apps.core.exceptions import PaymentException
+from apps.core.exceptions import ObjectAlreadyExistsException, PaymentException
 from apps.payment.api.v1.business_logic.click_card import (
     add_card,
     delete_card,
@@ -37,10 +37,27 @@ class AddCardController(BaseCardController):
         serializer = AddCardRequestSerializer(data=self.request.data)
         serializer.is_valid(raise_exception=True)
 
+        card_number = serializer.validated_data.get("card_number")
+        expire_date = serializer.validated_data.get("expire_date")
+
+        masked_card = card_number[:6] + "******" + card_number[12:]
+
+        already_added = UserCardToken.objects.filter(
+            user=self.request.user,
+            status=UserCardToken.Status.VERIFIED,
+            masked_card_number=masked_card,
+        ).first()
+
+        if already_added:
+            raise ObjectAlreadyExistsException(
+                message="This card already exist.",
+                message_key="card_already_exist",
+            )
+
         card_token = add_card(
             user=self.request.user,
-            card_number=serializer.validated_data.get("card_number"),
-            expire_date=serializer.validated_data.get("expire_date"),
+            card_number=card_number,
+            expire_date=expire_date,
         )
 
         return self.get_response(
