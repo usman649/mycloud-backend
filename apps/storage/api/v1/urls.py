@@ -10,11 +10,6 @@ urlpatterns = [
         name="user-storage-usage",
     ),
     path(
-        "subscription/upgrade/",
-        views.UpgradePlanAPIView.as_view(),
-        name="subscription-upgrade",
-    ),
-    path(
         "subscription/current/",
         views.CurrentSubscriptionAPIView.as_view(),
         name="subscription-current",
