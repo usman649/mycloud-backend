@@ -1,52 +1,10 @@
 from apps.core.controllers.controllers import BaseController
-from apps.core.exceptions import (
-    ObjectNotFoundException,
-)
 from apps.storage.api.v1.business_logic.subscription import (
-    apply_plan_change,
     get_current_user_subscription_info,
 )
 from apps.storage.api.v1.serializers.subscription import (
     CurrentSubscriptionResponseSerializer,
-    UpgradePlanRequestSerializer,
-    UpgradePlanResponseSerializer,
 )
-from apps.storage.models import Plan
-
-
-class UpgradePlanController(BaseController):
-    request_serializer_class = UpgradePlanRequestSerializer
-    response_serializer_class = UpgradePlanResponseSerializer
-
-    def _execute(self, *args, **kwargs):
-        serializer = self.request_serializer_class(data=self.request.data)
-        serializer.is_valid(raise_exception=True)
-
-        plan_id = serializer.validated_data["plan_id"]
-        plan = Plan.objects.filter(id=plan_id, is_active=True).first()
-
-        if plan is None:
-            raise ObjectNotFoundException("Plan not found")
-
-        subscription, storage = apply_plan_change(
-            user=self.request.user,
-            plan=plan,
-        )
-
-        return self.get_response_object(
-            {
-                "message": "Plan upgraded successfully.",
-                "subscription_id": subscription.id,
-                "plan_id": plan.id,
-                "plan_name": plan.name,
-                "billing_period": plan.billing_period,
-                "storage_limit": storage.storage_limit,
-                "used_storage": storage.used_storage,
-                "available_storage": storage.available_storage,
-                "starts_at": subscription.starts_at,
-                "ends_at": subscription.ends_at,
-            }
-        )
 
 
 class CurrentSubscriptionController(BaseController):
