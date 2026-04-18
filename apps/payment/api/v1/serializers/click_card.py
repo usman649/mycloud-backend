@@ -2,12 +2,17 @@ from rest_framework import serializers
 
 
 class AddCardRequestSerializer(serializers.Serializer):
-    card_number = serializers.CharField(max_length=32)
+    card_number = serializers.CharField(max_length=16)
     expire_date = serializers.CharField(max_length=4)
 
     def validate_expire_date(self, value):
         if len(value) != 4 or not value.isdigit():
             raise serializers.ValidationError("Expire date must be in MMYY format.")
+        return value
+
+    def validate_card_number(self, value):
+        if len(value) != 16 or not value.isdigit():
+            raise serializers.ValidationError("Card number must be 16 numbers.")
         return value
 
 
