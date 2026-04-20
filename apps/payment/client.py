@@ -151,9 +151,11 @@ class ClickClient:
 
         if error_code < 0:
             payment_status = int(data.get("payment_status", -1000))
+
             message = PAYMENT_ERROR_CODES.get(
                 payment_status, {"message": "Payment failed."}
             )["message"]
+
             message_key = PAYMENT_ERROR_CODES.get(
                 payment_status, {"message_key": "click_payment_failed"}
             )["message_key"]
@@ -175,6 +177,7 @@ class ClickClient:
                 message = PAYMENT_ERROR_CODES.get(
                     payment_status, {"message": "Payment failed."}
                 )["message"]
+
                 message_key = PAYMENT_ERROR_CODES.get(
                     payment_status, {"message_key": "click_payment_failed"}
                 )["message_key"]
