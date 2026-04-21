@@ -6,6 +6,53 @@ from django.conf import settings
 
 from apps.core.exceptions import ClickAPIException, PaymentException
 
+PAYMENT_ERROR_CODES = {
+    -1000: {
+        "message_key": "click_payment_failed",
+        "message": "Payment failed.",
+    },
+    -5033: {
+        "message_key": "sender_recipient_same",
+        "message": "Recipient details must not match sender details.",
+    },
+    -5032: {
+        "message_key": "transfer_limit_exceeded",
+        "message": "Transfer limit exceeded for this card.",
+    },
+    -5031: {
+        "message_key": "card_expired",
+        "message": "Card has expired.",
+    },
+    -5030: {
+        "message_key": "daily_limit_exceeded",
+        "message": "Daily payment limit exceeded for this card.",
+    },
+    -5027: {
+        "message_key": "single_transaction_limit_exceeded",
+        "message": "Payment amount exceeds the single transaction limit.",
+    },
+    -5025: {
+        "message_key": "card_not_individual",
+        "message": "Payment not allowed. Card is not issued to an individual.",
+    },
+    -5023: {
+        "message_key": "invalid_card",
+        "message": "Invalid card number or card is not valid.",
+    },
+    -5022: {
+        "message_key": "invalid_expiry_date",
+        "message": "Invalid card expiration date. Please contact support.",
+    },
+    -5020: {
+        "message_key": "card_blocked",
+        "message": "Card is blocked by the bank. Please contact your bank.",
+    },
+    -5017: {
+        "message_key": "insufficient_funds",
+        "message": "Insufficient funds on the UZKART account.",
+    },
+}
+
 
 class ClickClient:
     def __init__(self):
@@ -100,12 +147,46 @@ class ClickClient:
             },
         )
 
-        error_code = data.get("error_code", 1)
-        if error_code != 0:
-            raise PaymentException(
-                message=data.get("error_note", "Payment failed."),
-                message_key="click_payment_failed",
-            )
+        error_code = data.get("error_code", -1000)
+
+        if error_code < 0:
+            payment_status = int(data.get("payment_status", -1000))
+
+            message = PAYMENT_ERROR_CODES.get(
+                payment_status, {"message": "Payment failed."}
+            )["message"]
+
+            message_key = PAYMENT_ERROR_CODES.get(
+                payment_status, {"message_key": "click_payment_failed"}
+            )["message_key"]
+
+            if message_key == "click_payment_failed":
+                message = data.get("error_note", "Payment failed.")
+                message_key = "click_payment_failed"
+
+            raise PaymentException(message=message, message_key=message_key)
+
+        payment_status = int(data.get("payment_status", -1000))
+
+        if payment_status != 2:
+            payment_id = data.get("payment_id", -1000)
+            data = self.get_payment_status(payment_id)
+            payment_status = int(data.get("payment_status", -1000))
+
+            if payment_status < 0:
+                message = PAYMENT_ERROR_CODES.get(
+                    payment_status, {"message": "Payment failed."}
+                )["message"]
+
+                message_key = PAYMENT_ERROR_CODES.get(
+                    payment_status, {"message_key": "click_payment_failed"}
+                )["message_key"]
+
+                if message_key == "click_payment_failed":
+                    message = data.get("error_note", "Payment failed.")
+                    message_key = "click_payment_failed"
+
+                raise PaymentException(message=message, message_key=message_key)
 
         return data
 
@@ -113,4 +194,10 @@ class ClickClient:
         return self._request(
             "DELETE",
             f"card_token/{self.service_id}/{card_token}",
+        )
+
+    def get_payment_status(self, payment_id: str | int):
+        return self._request(
+            "GET",
+            f"payment/status/{self.service_id}/{payment_id}",
         )
