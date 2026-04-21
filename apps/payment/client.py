@@ -164,7 +164,9 @@ class ClickClient:
                 message = data.get("error_note", "Payment failed.")
                 message_key = "click_payment_failed"
 
-            raise PaymentException(message=message, message_key=message_key)
+            raise PaymentException(
+                message=message, message_key=message_key, errors=data
+            )
 
         payment_status = int(data.get("payment_status", -1000))
 
@@ -186,7 +188,9 @@ class ClickClient:
                     message = data.get("error_note", "Payment failed.")
                     message_key = "click_payment_failed"
 
-                raise PaymentException(message=message, message_key=message_key)
+                raise PaymentException(
+                    message=message, message_key=message_key, errors=data
+                )
 
         return data
 

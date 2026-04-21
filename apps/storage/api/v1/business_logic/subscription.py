@@ -154,7 +154,7 @@ def expire_last_subscriptions_and_block_users():
     sub_ids_to_expire = []
 
     expired_subs = Subscription.objects.select_related("user", "plan").filter(
-        status=Subscription.Status.ACTIVE, ends_at__lt=now
+        status=Subscription.Status.PAST_DUE, ends_at__lt=now
     )
     free_plan = Plan.objects.filter(
         billing_period=Plan.BillingPeriod.FREE, is_active=True
@@ -186,6 +186,8 @@ def expire_last_subscriptions_and_block_users():
         Subscription.objects.filter(user_id__in=downgrade_user_ids).update(
             plan=free_plan,
             status=Subscription.Status.ACTIVE,
+            card_token=None,
+            auto_renew=False,
             starts_at=now,
             ends_at=None,
         )

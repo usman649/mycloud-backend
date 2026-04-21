@@ -7,11 +7,7 @@ from apps.storage.models import Plan, Subscription
 
 @shared_task
 def process_due_subscription_payments_task():
-    subscriptions = Subscription.objects.select_related(
-        "plan",
-        "card_token",
-        "user",
-    ).filter(
+    subscriptions = Subscription.objects.select_related("plan", "user").filter(
         status=Subscription.Status.ACTIVE,
         auto_renew=True,
         ends_at__isnull=False,
@@ -24,11 +20,7 @@ def process_due_subscription_payments_task():
 
     for subscription in subscriptions:
         try:
-            process_plan_change(
-                user=subscription.user,
-                plan=subscription.plan,
-                card_token=subscription.card_token,
-            )
+            process_plan_change(user=subscription.user, plan=subscription.plan)
         except Exception:
             subscription.status = Subscription.Status.PAST_DUE
             subscription.save(update_fields=["status", "updated_at"])
