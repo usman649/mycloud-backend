@@ -1,4 +1,3 @@
-from django.db import transaction
 from django.utils import timezone
 
 from apps.core.exceptions import (
@@ -57,7 +56,29 @@ def validate_plan_change(*, user, plan: Plan) -> UserStorage:
     return storage
 
 
-@transaction.atomic
+def mark_payment_failed(*, payment_transaction, response):
+    PaymentTransaction.objects.filter(id=payment_transaction.id).update(
+        status=PaymentTransaction.Status.FAILED,
+        provider_payment_id=str(response.get("payment_id", "Unknown")),
+        provider_status=str(response.get("payment_status", -1000)),
+        error_note=response.get("error_note", "Unknown"),
+        error_code=response.get("error_code", -1000),
+        raw_response=response,
+        updated_at=timezone.now(),
+    )
+
+
+def mark_payment_success(*, payment_transaction, response):
+    PaymentTransaction.objects.filter(id=payment_transaction.id).update(
+        provider_payment_id=str(response.get("payment_id", "")),
+        provider_status=str(response.get("payment_status", "")),
+        raw_response=response,
+        status=PaymentTransaction.Status.SUCCESS,
+        paid_at=timezone.now(),
+        updated_at=timezone.now(),
+    )
+
+
 def process_plan_change(*, user, plan):
     validate_plan_change(user=user, plan=plan)
 
@@ -100,27 +121,14 @@ def process_plan_change(*, user, plan):
             amount=plan.price,
             transaction_parameter=payment_transaction.merchant_trans_id,
         )
-    except Exception as exc:
-        payment_transaction.status = PaymentTransaction.Status.FAILED
-        payment_transaction.error_note = str(exc)
-        payment_transaction.save(update_fields=["status", "error_note", "updated_at"])
+    except PaymentException as exc:
+        error_response = getattr(exc, "errors", {})
+        mark_payment_failed(
+            payment_transaction=payment_transaction, response=error_response
+        )
         raise
 
-    payment_transaction.provider_payment_id = str(response.get("payment_id", ""))
-    payment_transaction.provider_status = str(response.get("payment_status", ""))
-    payment_transaction.raw_response = response
-    payment_transaction.status = PaymentTransaction.Status.SUCCESS
-    payment_transaction.paid_at = timezone.now()
-    payment_transaction.save(
-        update_fields=[
-            "provider_payment_id",
-            "provider_status",
-            "raw_response",
-            "status",
-            "paid_at",
-            "updated_at",
-        ]
-    )
+    mark_payment_success(payment_transaction=payment_transaction, response=response)
 
     subscription, storage = apply_plan_change(user=user, plan=plan)
 
