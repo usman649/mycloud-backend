@@ -2,7 +2,10 @@ import os
 
 import requests
 
-from apps.core.exceptions import IncorrectPhoneNumberException
+from apps.core.exceptions import (
+    EskizServiceUnavailableException,
+    IncorrectPhoneNumberException,
+)
 
 
 def authenticate():
@@ -13,6 +16,10 @@ def authenticate():
             "password": os.getenv("ESKIZ_PASSWORD", ""),
         },
     )
+
+    if response.status_code >= 500:
+        raise EskizServiceUnavailableException()
+
     response.raise_for_status()
     return response.json()["data"]["token"]
 
@@ -50,6 +57,12 @@ def send_sms(phone, code, is_reset=False):
     response = requests.post(
         f"{os.getenv('ESKIZ_BASE_URL')}/message/sms/send", headers=headers, data=data
     )
+
+    if response.status_code == 400:
+        raise IncorrectPhoneNumberException(message="Phone must be correct")
+    elif response.status_code >= 500:
+        raise EskizServiceUnavailableException()
+
     response.raise_for_status()
 
     return response.json()

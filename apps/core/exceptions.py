@@ -351,3 +351,12 @@ class PlanException(BaseAPIException):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+
+
+class EskizServiceUnavailableException(BaseAPIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_message = "SMS service is temporarily unavailable. Please try again later."
+    default_message_key = "sms_service_unavailable"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
