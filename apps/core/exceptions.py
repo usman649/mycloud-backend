@@ -168,11 +168,195 @@ class InvalidAuthCredentialsException(BaseAPIException):
     default_message = _("Invalid authentication credentials")
     default_message_key = "invalid_credentials"
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
 
 class PermissionDeniedException(BaseAPIException):
     status_code = status.HTTP_403_FORBIDDEN
     default_message = _("You do not have permission to perform this action.")
     default_message_key = "permission_denied"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class UserAlreadyExistsException(BaseAPIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_message = _("The user already exists")
+    default_message_key = "user_already_exists"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class UserDoesNotExistsException(BaseAPIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = _("The user does not exists")
+    default_message_key = "user_does_not_exists"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class FolderNotMoveException(BaseAPIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_message = _("Cannot move folder into its child")
+    default_message_key = "can_not_move_folder_into_its_child"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class FolderNotFoundException(BaseAPIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = _("Folder not found")
+    default_message_key = "folder_not_found"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class FileNotFoundException(BaseAPIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = _("File not found")
+    default_message_key = "file_not_found"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class TypeShouldBeFolderOrFileException(BaseAPIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = _("Type should be folder or file")
+    default_message_key = "type_should_be_folder_or_file"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class FolderCanNotBeMovedIntoItselfException(BaseAPIException):
+    status_code = status.HTTP_404_NOT_FOUND
+    default_message = _("Folder can not be moved into itself")
+    default_message_key = "folder_can_not_be_moved_into_itself"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class OldPasswordRequiredException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = _("Old password required")
+    default_message_key = "old_password_required"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class PasswordIncorrectException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = _("Incorrect old password")
+    default_message_key = "incorrect_old_password"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class NewPasswordRequiredException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = _("New password required")
+    default_message_key = "new_password_required"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class PasswordsDontMatchException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = _("Passwords do not match")
+    default_message_key = "passwords_do_not_match"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class PinnedFolderLimitException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = _("You can pin maximum 5 folders")
+    default_message_key = "you_can_pin_maximum_5_folders"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class PermissionAlreadyRequested(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Permission already requested"
+    default_message_key = "permission_already_requested"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class IncorrectPhoneNumberException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Phone must be in +998XXXXXXXXX or 998XXXXXXXXX format"
+    default_message_key = "incorrect_phone_number"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class FolderSyncAlreadyExistsException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Sync folder already exists"
+    default_message_key = "sync_folder_already_exists"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class SubscriptionError(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Subscription Error"
+    default_message_key = "subscription_error"
+    default_errors = {}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class ClickAPIException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Click API error"
+    default_message_key = "click_api_error"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class PaymentException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Payment error"
+    default_message_key = "payment_error"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class PlanException(BaseAPIException):
+    status_code = status.HTTP_400_BAD_REQUEST
+    default_message = "Plan error"
+    default_message_key = "plan_error"
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+
+class EskizServiceUnavailableException(BaseAPIException):
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_message = "SMS service is temporarily unavailable. Please try again later."
+    default_message_key = "sms_service_unavailable"
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

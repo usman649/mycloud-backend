@@ -1,6 +1,7 @@
 import os
 from datetime import timedelta
 from pathlib import Path
+from celery.schedules import crontab
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -35,19 +36,26 @@ INSTALLED_APPS = [
     'rest_framework',
     'drf_yasg',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',
+    'modeltranslation',
 
     'apps.authentication',
     'apps.core',
     'apps.admin_panel',
+    'apps.content',
+    'apps.storage',
+    'apps.payment',
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    'middleware.subscription.SubscriptionMiddleware',
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -56,6 +64,8 @@ ROOT_URLCONF = "config.urls"
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = ["x-api-key", "content-type", "Authorization"]
+
+CSRF_TRUSTED_ORIGINS = os.getenv("TRUSTED_HOSTS", "http://127.0.0.1").split(",")
 
 TEMPLATES = [
     {
@@ -119,6 +129,8 @@ REFRESH_TOKEN_LIFETIME = timedelta(
     days=int(os.getenv("REFRESH_TOKEN_LIFETIME_DAYS", 2))
 )
 
+AUTH_USER_MODEL = 'authentication.User'
+
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": ACCESS_TOKEN_LIFETIME,
     "REFRESH_TOKEN_LIFETIME": REFRESH_TOKEN_LIFETIME,
@@ -150,7 +162,16 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE = "ru-ru"
+
+LANGUAGES = (
+    ("ru", "Russian"),
+    ("en", "English"),
+    ("uz", "Uzbek"),
+)
+
+MODELTRANSLATION_DEFAULT_LANGUAGE = "ru"
+MODELTRANSLATION_LANGUAGES = ("en", "ru","uz")
 
 TIME_ZONE = "Asia/Tashkent"
 
@@ -189,7 +210,78 @@ SWAGGER_SETTINGS = {
 
 SHOW_SWAGGER = bool(os.getenv("SHOW_SWAGGER", 0))
 
+REDIS_HOST = os.getenv('REDIS_HOST', 'localhost')
+REDIS_PORT = int(os.getenv('REDIS_PORT', 6379))
+REDIS_DB = int(os.getenv('REDIS_DB', 1))
+OTP_EXPIRY = int(os.getenv('OTP_EXPIRY', 300))
+OTP_MAX_ATTEMPTS = int(os.getenv('OTP_MAX_ATTEMPTS', 5))
+
+
+TELEGRAM_BOT_TOKEN = os.getenv('BOT_TOKEN', '')
+TELEGRAM_CHANNEL_ID = os.getenv('CHANNEL_ID', '')
+TELEGRAM_API_URL = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage?chat_id={TELEGRAM_CHANNEL_ID}&text="
+
+MINIO_ENDPOINT = os.getenv('MINIO_ENDPOINT')
+MINIO_ACCESS_KEY = os.getenv('MINIO_ACCESS_KEY')
+MINIO_SECRET_KEY = os.getenv('MINIO_SECRET_KEY')
+MINIO_SECURE = os.getenv('MINIO_SECURE', "False").lower() == 'true'
+MINIO_BUCKET = os.getenv('MINIO_BUCKET')
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://localhost:6379/0")
+
+CELERY_RESULT_BACKEND = None
+
+CELERY_ACCEPT_CONTENT = ["json"]
+CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_TIMEZONE = TIME_ZONE
+
+# Reliability
+CELERY_TASK_ACKS_LATE = True
+CELERY_TASK_REJECT_ON_WORKER_LOST = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+
+# Time limits
+CELERY_TASK_TIME_LIMIT = 60 * 60       # 1 hour
+CELERY_TASK_SOFT_TIME_LIMIT = 55 * 60  # 55 minutes
+
+# Queue routing (optional but clean)
+CELERY_TASK_ROUTES = {
+    "apps.content.tasks.process_image_pipeline": {"queue": "light"},
+    "apps.content.tasks.process_video_pipeline": {"queue": "video"},
+    "apps.storage.api.v1.tasks.expire_subscriptions_and_block_users_task": {"queue": "default"},
+    "apps.payment.tasks.process_due_subscription_payments_task": {"queue": "default"},
+}
+
+CELERY_BEAT_SCHEDULE = {
+    "expire-subscriptions-every-night": {
+        "task": "apps.storage.api.v1.tasks.expire_subscriptions_and_block_users_task",
+        "schedule": crontab(hour=1, minute=0),
+    },
+    "process-due-subscription-payments": {
+        "task": "apps.payment.tasks.process_due_subscription_payments_task",
+        "schedule": crontab(hour=0, minute=1),
+    },
+}
+
+# Presigned URL configs
+MINIO_PREVIEW_URL_EXPIRY_HOURS = int(
+    os.getenv("MINIO_PREVIEW_URL_EXPIRY_HOURS", "1")
+)
+
+MINIO_INTERNAL_PRESIGNED_URL_EXPIRES_MINUTES = int(
+    os.getenv("MINIO_INTERNAL_PRESIGNED_URL_EXPIRES_MINUTES", "30")
+)
+
+NOTIFICATION_TYPE = os.getenv("NOTIFICATION_TYPE", "TG")
+
+CLICK_API_BASE_URL = os.getenv("CLICK_API_BASE_URL", "https://api.click.uz/v2/merchant")
+CLICK_MERCHANT_ID = os.getenv("CLICK_MERCHANT_ID")
+CLICK_SERVICE_ID = os.getenv("CLICK_SERVICE_ID")
+CLICK_MERCHANT_USER_ID = os.getenv("CLICK_MERCHANT_USER_ID")
+CLICK_SECRET_KEY = os.getenv("CLICK_SECRET_KEY")
+CLICK_TIMEOUT = os.getenv("CLICK_TIMEOUT", 20)
